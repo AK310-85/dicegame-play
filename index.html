@@ -837,6 +837,9 @@ button.gt{cursor:pointer}button.gt:disabled{cursor:default;opacity:1}
 .bf-syn span{font-size:11.5px;background:#1d2a22;border:1px solid #3fae6a88;color:#cfeedd;border-radius:99px;padding:1px 8px}
 .bf-foot>div:last-child .bf-syn span{background:#2a1d22;border-color:#e2604f88}
 .bf-syn.pend{opacity:0}
+.boss-tell{margin:0 auto;max-width:640px;text-align:center;font-size:13px;line-height:1.55;padding:5px 9px;border:1px solid #466379;border-radius:9px;background:#142538;color:#ade0fc}
+.boss-tell.danger{color:#ffb097;border-color:#a96048;background:#341e20}
+.boss-tell>span{display:block;font-size:12px;color:#f3d497}
 .bf-dmg{position:absolute;transform:translateX(-50%);z-index:90}
 .pop.heal{color:#6ef08a;font-size:28px}
 .pop.tox{color:#b06aff;font-size:28px}
@@ -869,6 +872,13 @@ button.gt{cursor:pointer}button.gt:disabled{cursor:default;opacity:1}
 .sc2.ic .sct{display:none;position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);z-index:300;width:210px;white-space:normal;text-decoration:none;font-size:11px;line-height:1.45;color:var(--ink);background:#0b0e14f5;border:1px solid var(--gold);border-radius:8px;padding:6px 8px;box-shadow:0 6px 20px #000c;pointer-events:none;text-align:left}
 .sc2.ic .sct b{color:var(--gold)}
 .sc2.ic:hover,.sc2.ic:focus{opacity:1;z-index:300}
+.summons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.summons .aug{width:100%;gap:8px;justify-content:flex-start}
+.summons .aug>b{color:var(--gold);border-bottom:1px solid var(--line);width:100%;padding-bottom:6px}
+.summon{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.35}
+.summon .px{width:32px;height:32px;image-rendering:pixelated}
+.summon small{display:block;color:var(--dim)}
+@media(max-width:540px){.summons{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.summons .aug{padding:8px}.summon{font-size:12px;gap:4px}.summon .px{width:23px;height:23px;flex-shrink:0}}
 </style>
 <div id="app"></div>
 <script>
@@ -1277,9 +1287,9 @@ NUL.forEach(([name,cost,sp,sp2,role,third,points],i)=>{
 const BYCOST=[0,1,2,3,4,5].map(c=>UL.filter(r=>r[2]===c).map(r=>r[0]));
 const KS=['pa','ma','pd','md'];
 /* ================= 第1章の敵（仮） =================
-   敵は「何を試すか」で作った手作りの編成。プールは弱い（1〜3階）、強い（4階〜）、強敵、主。
-   面の数値は1階の値で、階が1つ上がるごとに CFG.enemyGrow ずつ増える。数値はすべて仮。 */
-CFG.enemyGrow=.08;CFG.acts=3;CFG.actBase=[1,1.5,2];CFG.enemyGrow2=.06;
+   敵は「何を試すか」で作った手作りの編成。各章の通常戦1〜3戦目、4戦目以降、強敵、主で分ける。
+   攻防とHPは genEnemy で階別の ENEMY_BASE から計算する。数値はすべて仮。 */
+CFG.acts=4;
 // id: [名前, 絵, 色(コスト), 物攻, 魔攻, 物防, 魔防, 追加]
 const EU0={
  g_watch:['見張り狼','fang',1,14,0,5,3],
@@ -1366,8 +1376,178 @@ function faceMix(enc){const X=ENC[enc],t=FT[X.pool];X.dice=X.dice.map((d,i)=>{co
   let f=t.map(k=>k===null?null:k==='B'?b:k==='X'?fv(b,sp):fz(b,k));
   if(blanks>=3)f=[fz(b,'s'),null,b,null,fv(b,'g'),null];else if(blanks===2)f=[fz(b,'s'),null,b,b,fv(b,'g'),null];
   const rot=(i%3)*2;return f.slice(rot).concat(f.slice(0,rot))})}
+// 第4章は既存の敵面を組み合わせる。序盤3戦は特性を一つに絞る。
+Object.assign(ENC,{
+ w4_gate:{act:4,pool:'weak',name:'風の門衛',c:'小さい連撃で守りを崩す',rule:'最初の2回は受けるダメージが半分',mods:{fly:2},dice:[x6('g_bird'),x6('g_exec'),x4('g_eye')]},
+ w4_book:{act:4,pool:'weak',name:'火走りの書',c:'早めに攻める',rule:'毎投、攻撃が元の6%ずつ上がる',mods:{ramp:.06},dice:[x6('g_book'),x6('g_fog'),x4('g_book')]},
+ w4_seer:{act:4,pool:'weak',name:'鏡の番人',c:'攻撃の手数を増やす',rule:'前の投と同じ面の攻撃は無効',mods:{eye:1},dice:[x6('g_eye'),x6('g_doll'),x4('g_eye')]},
+ s4_hunt:{act:4,pool:'strong',name:'冬の狩人',c:'複数の面に火力を分ける',rule:'毎投、最強の出目の攻撃を半減。敵の攻撃は毎投5%ずつ上がる',mods:{freeze:1,ramp:.05},dice:[x6('g_queen'),x6('g_angler'),x6('g_book')]},
+ s4_fog:{act:4,pool:'strong',name:'胞子の大樹',c:'毒霧の中で攻め切る',rule:'毎投、弱体1。最初の2回は受けるダメージが半分',mods:{weaken:1,fly:2},dice:[x6('g_fog'),x6('g_mother'),x6('g_bird')]},
+ s4_echo:{act:4,pool:'strong',name:'反響の書庫',c:'スキルでも削る',rule:'前の投と同じ面の攻撃は無効。敵の攻撃は毎投8%ずつ上がる',mods:{eye:1,ramp:.08},dice:[x6('g_eye'),x6('g_book'),x6('g_book')]},
+ e4_ice:{act:4,pool:'elite',name:'氷獄の看守',c:'一撃に偏らない構成',rule:'最初の4回は受けるダメージが半分。毎投、最強の出目の攻撃を半減',mods:{fly:4,freeze:1},dice:[x6('g_bird'),x6('g_queen'),x6('g_exec')]},
+ e4_spiral:{act:4,pool:'elite',name:'螺旋の司書',c:'出目に依存しない連鎖',rule:'奇数投に出目1つを無効化。敵の攻撃は毎投12%ずつ上がる',mods:{hook:1,ramp:.12},dice:[x6('g_doll'),x6('g_book'),x6('g_exec')]},
+ b4_dawn:{act:4,pool:'boss',name:'暁の三刃',c:'盾を剥がしてから決める',rule:'最初の5回は受けるダメージが半分。毎投、攻撃が元の15%ずつ上がる',mods:{fly:5,ramp:.15},dice:[x6('g_bird'),x6('g_book'),x6('g_needle')]},
+ b4_night:{act:4,pool:'boss',name:'宵の鏡王',c:'攻撃役を分散し、連鎖で補う',rule:'前の投と同じ面の攻撃は無効。毎投、最強の出目の攻撃を半減',mods:{eye:1,freeze:1},dice:[x6('g_eye'),x6('g_queen'),x6('g_heart')]}
+});
 for(const k in ENC)faceMix(k);
-const ENCP={};for(const k in ENC){const q=ENC[k].pool+(ENC[k].act||1);(ENCP[q]=ENCP[q]||[]).push(k)}
+// 旧セーブの戦闘準備中の面IDを残すため、旧面を登録した後で新しい遭遇に差し替える。
+// 第1章の序盤3戦は素の12点配分。面の重みと等級で全能力が決まり、強打・階倍率は重ねない。
+function enemyFace(key,name,art,points,grade=1){
+  if(points.length!==4||points.some(x=>!Number.isInteger(x)||x<0)||points.reduce((a,b)=>a+b,0)!==12)
+    throw Error('敵面の配分が不正 '+key);
+  const id='opening_'+key+'_'+grade,budget=Math.round(statBudget(grade));
+  const [pa,ma,pd,md]=lrSplit(points.map(x=>budget*x/12),budget);
+  U[id]={id,name:name+['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][grade],art,cost:grade,sp:'foe',job:'',jobs:[],
+    third:'',pts:points,pa,ma,pd,md,mc:0,kind:'none',skill:'特殊な効果なし'};
+  return id;
+}
+{
+  const unit=(key,name,art,points,extra={})=>[1,2,3,4,5,6].map(grade=>{
+    const id=enemyFace(key,name,art,points,grade);
+    Object.assign(U[id],extra);
+    return id;
+  });
+  const wall=unit('heavy','重装兵','shell',[3,0,8,1]);
+  const scout=unit('scout','斥候','fang',[6,0,3,3]);
+  const spear=unit('spear','槍兵','scale',[8,0,2,2]);
+  const mage=unit('mage','魔導士','flame',[0,9,1,2]);
+  const guard=enemyFace('guard','守護者','ore',[1,1,5,5]);
+  const opening=(name,c,faces)=>({pool:'weak',fixedStats:true,name,c,dice:[faces]});
+  ENC.w_watch=opening('巡回斥候','斥候4面、空き2面。こちらの空き面にも仲間を置いて、攻撃できる投を増やそう。',
+    [scout[0],null,scout[0],scout[0],null,scout[0]]);
+  ENC.w_pair=opening('鉄の列','重装兵3面は物防13・魔防2。槍兵2面は物攻14。物防を残しながら魔攻を増やそう。',
+    [wall[0],spear[0],wall[0],spear[0],wall[0],null]);
+  ENC.w_beast=opening('火花の群れ','魔導士2面は魔攻15。控えに魔防の援護役がいれば、魔防の低い仲間の横に置こう。',
+    [mage[0],guard,guard,mage[0],null,guard]);
+  const veil=unit('veil','結界兵','lamp',[3,0,1,8]);
+  ENC.w_veil=opening('結界兵','結界兵3面は魔防13・物防2。物理攻撃役を入れて結界を突破しよう。',
+    [veil[0],spear[0],veil[0],scout[0],veil[0],null]);
+
+  // 旧編成は準備中のセーブと遭遇履歴からも参照される。新しい抽選だけから外す。
+  for(const key of ['s_shell','s_swarm','s_caster','s_cmd','e_rage','e_golem','e_turret'])ENC[key].retired=true;
+  const rage=unit('rage','狂戦士','fang',[10,0,1,1]);
+  const flag=unit('flag','旗手','gold',[6,0,3,3],{jobs:['as_pa'],skill:'横から物攻＋3'});
+  const ward=unit('ward','術衛','ore',[0,4,5,3]);
+  const caster=unit('chant','詠唱師','flame',[0,5,4,3],{mc:6,action:'chant',power:14,skill:'この投の魔攻＋14'});
+  const bud=unit('bud','芽吹く獣','fang',[6,0,2,4]);
+  const root=unit('root','再生の核','fungus',[2,0,5,5],{mc:5,action:'restore',power:10,skill:'敵軍のHPを10回復'});
+  const acid=unit('acid','腐食蟲','scale',[4,0,5,3],{mc:4,action:'acid',power:3,skill:'戦闘中、自軍の物防−3（累積）'});
+  function normal(key,name,c,faces,reserve,rule='',mods={}){
+    const special=faces.map(f=>U[f[0]]).find(d=>d.action);
+    if(special)rule+=special.name.slice(0,-1)+'は表＋3・裏＋2・横＋1。マナ'+special.mc+'で'+special.skill+'。';
+    ENC[key]={pool:'strong',fixedStats:true,name,c,rule,faces,reserve,mods};
+  }
+  normal('s_lance','槍の交代兵','重装兵4面は魔法に弱い。狂戦士2面の大打撃に備えて物防も残そう。',
+    [wall,rage,wall,wall,rage,wall],0);
+  normal('s_banner','旗持ちの部隊','槍兵3面が旗手の横にいる。物防援護を主力の横に置こう。',
+    [flag,scout,spear,scout,spear,spear],2,'旗手が横にいると表の物攻＋3（6面中4面）。');
+  normal('s_chant','詠唱部隊','詠唱が完成する前に攻め切るか、魔防を厚くして大魔法に備えよう。',
+    [caster,mage,ward,mage,ward,ward],3);
+  normal('s_regen','再生する群れ','再生を上回る火力が必要。物攻を集中して早めに倒そう。',
+    [root,bud,bud,bud,bud,bud],3);
+  normal('s_acid','腐食の群れ','長引くほど物理攻撃が通る。速攻か、攻撃低下や障壁でしのごう。',
+    [acid,scout,spear,scout,spear,scout],3);
+  const knight=unit('knight','魔封騎士','shell',[4,0,2,6],
+    {jobs:['as_md'],mc:5,action:'silence',power:8,skill:'この投の自軍の合計魔攻−8'});
+  const blade=unit('blade','封剣士','scale',[7,0,1,4]);
+  normal('s_silence','魔封の騎士','魔防が高く、魔法を封じてくる。物攻役を横から援護しよう。',
+    [knight,veil,blade,veil,blade,blade],4,'魔封騎士が横なら表の魔防＋3。');
+  const briar=unit('briar','棘球','thorn',[4,0,4,4]);
+  const vine=unit('vine','茨の精','fungus',[0,6,3,3]);
+  normal('s_briar','棘の群れ','攻撃の反射でHPを削られる。継続ダメージや回復を用意しよう。',
+    [briar,vine,briar,vine,briar,briar],3,'倒し切れなかった通常攻撃のダメージを18%反射（最低1）。継続ダメージは反射しない。',{thornP:.18,surviveOnly:true});
+  const wild=unit('wild','狂乱の主','fang',[6,0,2,4],
+    {mc:4,action:'frenzy',power:4,skill:'戦闘中、敵の表の物攻＋4（累積）'});
+  const cub=unit('cub','荒牙獣','fang',[5,0,2,5]);
+  normal('s_frenzy','狂乱の獣','長引くほど全ての面の物攻が上がる。物防の薄い獣を速攻で倒そう。',
+    [wild,cub,scout,cub,scout,cub],4);
+  const sun=unit('sun','陽の番兵','gold',[8,0,1,3]);
+  const moon=unit('moon','月の番兵','ghost',[0,8,3,1]);
+  normal('s_twilight','双属性の番兵','物理3面と魔法3面。物防と魔防の両方を用意しよう。',
+    [sun,moon,moon,sun,sun,moon],0);
+  const thief=unit('thief','盗賊頭','trick',[6,0,2,4],
+    {mc:6,action:'steal',power:3,skill:'自軍のスキル後、残りマナが最多の1体から最大3吸収'});
+  const rogue=unit('rogue','盗賊','trick',[7,0,2,3]);
+  normal('s_thieves','盗賊団','マナが貯まる前に奪われる。低マナのスキルや素の物攻で押し切ろう。',
+    [thief,rogue,scout,rogue,blade,rogue],2);
+
+  // 第1章の強敵と主。第一はマナ、第二は戦闘の状態で発動する。
+  function encounter(pool,key,name,c,faces,reserve,mods,rule){
+    const lead=U[faces[0][0]];
+    ENC[key]={pool,fixedStats:true,name,c,faces,reserve,mods,
+      rule:rule+'　第一（マナ'+lead.mc+'）'+lead.skill+'。第二　'+lead.second.text+'。'};
+  }
+  const elite=(...args)=>encounter('elite',...args);
+  const idol=unit('idol','石像の心臓','ore',[7,0,2,3],{
+    mc:5,action:'stoneFist',power:10,skill:'石拳で物攻＋10',
+    second:{kind:'wake',power:12,text:'起床時にHPが70%を超えていたら、その投の物攻＋12'}});
+  const fist=unit('fist','石の拳','shell',[9,0,1,2]);
+  const armor=unit('armor','石の鎧','ore',[6,0,2,4]);
+  elite('e_statue','眠る石像','2投でHPを3割削るか、起床後の大打撃を物防と障壁でしのごう。',
+    [idol,armor,fist,armor,fist,armor],3,{sleep:2,wakePct:70},
+    '最初の2投は眠り、攻撃せずマナをためる。3投目から行動。');
+  const leader=unit('leader','軍団長','gold',[6,0,2,4],{
+    jobs:['as_pa'],mc:4,action:'order',power:5,skill:'号令でこの投の物防・魔防＋5',
+    second:{kind:'rally',power:12,text:'援護2回分を消費し、号令の投に物攻＋12'}});
+  const escort=unit('escort','近衛兵','scale',[7,0,2,3]);
+  const sentinel=unit('sentinel','盾の護衛','shell',[5,0,4,3]);
+  elite('e_legion','軍団長と護衛','護衛の連携を物防で受けるか、防御低下で号令を突破しよう。',
+    [leader,sentinel,escort,sentinel,escort,escort],6,{orders:2},
+    '軍団長が横なら物攻＋3。援護回数は号令で使うまで持ち越す。');
+  const core=unit('core','魔導炉の核','flame',[0,6,2,4],{
+    mc:4,action:'ignite',power:5,skill:'点火でこの投の魔攻＋5、熱＋1',
+    second:{kind:'overheat',power:9,text:'暴走時に熱を全消費。熱1ごとに魔攻＋9'}});
+  const coil=unit('coil','灼熱の導管','lamp',[0,7,2,3]);
+  const valve=unit('valve','排熱弁','ore',[6,0,2,4]);
+  elite('e_furnace','暴走する魔導炉','5投目の反撃前に倒すか、魔防と障壁で暴走を耐えよう。',
+    [core,valve,coil,valve,coil,coil],6,{period:5,burstMA:14},
+    '5投ごとに暴走してその投の魔攻＋14。同じ投の点火も熱に含む。');
+
+  // 旧セーブでマップに予告済みの主はそのまま戦えるよう、抽選からだけ外す。
+  for(const key of ['b_seal','b_mirror','b_drain'])ENC[key].retired=true;
+  const boss=(key,name,c,faces,mods,rule)=>encounter('boss',key,name,c,faces,10,mods,rule);
+  const keeper=unit('keeper','双盾の番人','ore',[7,0,5,0],{
+    mc:4,action:'brace',power:6,skill:'今の盾の防御＋6',
+    second:{kind:'riposte',power:18,text:'直前の2投のHP減少が45未満なら、盾の切替時に新しい盾と同じ属性の攻撃＋18'}});
+  const bronze=unit('bronze','青銅の騎士','shell',[7,0,5,0]);
+  const silver=unit('silver','白銀の術士','lamp',[0,7,5,0]);
+  boss('b_twins','双盾の番人','物理と魔法を両方用意するか、継続ダメージや防御低下で盾を突破しよう。',
+    [keeper,silver,bronze,silver,bronze,silver],{shieldTurns:2,breakHP:45},
+    '物理盾から始め、2投ごとに物防と魔防を交換。');
+  const ram=unit('ram','破城の角','dragon',[6,0,3,3],{
+    mc:4,action:'gore',power:6,skill:'この投の物攻＋6',
+    second:{kind:'fury',power:10,text:'突進の開始時にHPが半分以下なら、さらに物攻＋10'}});
+  const hoof=unit('hoof','鋼の蹄','fang',[7,0,2,3]);
+  const hide=unit('hide','岩の背','shell',[5,0,3,4]);
+  boss('b_ram','破城の角','突進に備えて物防と障壁を厚くし、直後の隙に大きく削ろう。',
+    [ram,hide,hoof,hide,hoof,hide],{chargeEvery:3,chargePA:18},
+    '3投ごとに突進して物攻＋18。その次の投は物防・魔防が0。');
+  const tree=unit('tree','魔喰いの大樹','thorn',[7,0,1,4],{
+    mc:5,action:'restore',power:9,skill:'敵軍のHPを9回復',
+    second:{kind:'roots',power:22,text:'種が2個そろうと次の投に全消費して物攻＋22'}});
+  const vineArm=unit('vine_arm','枝の鞭','fungus',[8,0,1,3]);
+  const spore=unit('spore','魔花','thorn',[0,8,0,4]);
+  boss('b_tree','魔喰いの大樹','物攻を上げて種を減らすか、根の一撃をしのぎながら速攻で倒そう。',
+    [tree,spore,vineArm,spore,vineArm,spore],{seedLimit:2},
+    '自軍の攻撃時に魔攻が物攻を上回ると種＋1。物攻が上なら種−1。同値なら変化なし。');
+}
+// 第1章の満員ダイス用。序盤3戦は空き面を含む等級Ⅰの固定配置。
+const act1BudgetBonus={strong:3,elite:5,boss:10};
+// 6面の合計÷6に援護・スキル予算を足して目標に最も近い等級を選ぶ。
+// 援護役はⅠに固定し、横4面への援護を常に+3にする。
+function gradedFaces(x,target){
+  const ids=x.faces.map(f=>f[0]);
+  let sum=6*Math.round(statBudget(1)),gap=Math.abs(sum/6+x.reserve-target),best=ids.slice();
+  for(let i=1;i<x.faces[0].length;i++)for(const f of [2,5,1,3,4,0]){
+    if(ASSIST[U[ids[f]].jobs[0]])continue;
+    ids[f]=x.faces[f][i];
+    sum+=Math.round(statBudget(i+1))-Math.round(statBudget(i));
+    const next=Math.abs(sum/6+x.reserve-target);
+    if(next<gap){best=ids.slice();gap=next}
+  }
+  return [best];
+}
+const ENCP={};for(const k in ENC){if(ENC[k].retired)continue;const q=ENC[k].pool+(ENC[k].act||1);(ENCP[q]=ENCP[q]||[]).push(k)}
 const spLab=d=>d.sp==='foe'?'敵':(NSP[d.sp]||SPN[d.sp]||'')+(d.sp2?'・'+NSP[d.sp2]:'');
 
 const rnd=n=>Math.floor(Math.random()*n);
@@ -1524,10 +1704,22 @@ function castV2(e,A,D,T,pw,d,B){const s=e.d.sk;if(!s||!s.ax)return;const st=e.u.
 // ロールの固め（いつも効く）と、続いている効果。スキルより前に乗せる
 function rolesApply(A,D){speciesStats(A);const T=allTops(A),dT=allTops(D),cut={pa:0,ma:0,pd:0,md:0};
   A.buffs.forEach(b=>T.forEach(o=>o.flat[b.k]+=b.v));
+  if(A.frenzy)T.forEach(o=>o.flat.pa+=A.frenzy);
   if(A.merged)A.ents.forEach(e=>{if(e.u&&A.merged.has(e.u))KS.forEach(k=>e.mul[k]*=3)});
   if(A.colS)A.ents.forEach(e=>{const v=e.u&&A.colS.get(e.u);if(v){e.flat.pd+=Math.round(v);e.flat.md+=Math.round(v)}});
   if(A.colNext){const e=T[0];if(e){e.flat.pa+=Math.round(A.colNext);e.flat.ma+=Math.round(A.colNext);A.L&&A.L.push([A.me,'金剛：ためた'+Math.round(A.colNext)+'を物攻と魔攻に'])}A.colNext=0}
-  A.ents.forEach(e=>{if(!e.u||e.extra||e.face<0)return;const sn=new Set();for(let f=0;f<6;f++){if(f===e.face||f===(e.face^1))continue;const u=unitAt(A,e.di,f);if(!u||u===e.u||sn.has(u))continue;sn.add(u);const as=ASSIST[(U[u.id].jobs||[])[0]];if(!as)continue;const b=baseStats(u);for(const k in as)e.flat[k]+=Math.round(b[k]*as[k])}});
+  A.ents.forEach(e=>{if(!e.u||e.extra||e.face<0)return;const sn=new Set();for(let f=0;f<6;f++){if(f===e.face||f===(e.face^1))continue;const u=unitAt(A,e.di,f);if(!u||u===e.u||sn.has(u))continue;sn.add(u);const as=ASSIST[(U[u.id].jobs||[])[0]];if(!as)continue;const b=baseStats(u);
+    for(const k in as){
+      const v=Math.round(b[k]*as[k]);e.flat[k]+=v;
+      if(!A.mine&&v){
+        if(A.mods?.orders&&U[u.id].second?.kind==='rally'){
+          const die=A.dice[e.di];die.assists=(die.assists||0)+1;
+        }
+        const text=U[u.id].name+'の援護：'+e.d.name+'の'+SLAB[k]+'＋'+v;
+        A.syn.push(text);A.L.push([A.me,text]);
+      }
+    }
+  }});
   A.dice.forEach((d,di)=>{const rt=d.info.rt||{};for(const r of ['patk','matk','pdef','mdef'])if(rt[r])T.filter(o=>o.di===di).forEach(o=>o.pct[RSTAT[r]]+=ROLEV[r][rt[r]]);
     for(const r of ['epa','ema','epd','emd'])if(rt[r])cut[RSTAT[r]]+=ROLEV[r][rt[r]]});
   for(const k of KS)if(cut[k])dT.forEach(o=>o.pct[k]-=cut[k])}
@@ -1685,12 +1877,12 @@ function desc(k,a0,P,T,st){const M=MULT[k]||1,a=COUNT.has(k)?a0/M:a0*M;const V=r
     case'pOver':return'（準備中）上書きされても効果を残す';
   }return k}
 
-function skText(d,star){return skDesc(d,star)}
+function skText(d,star){return d.sp==='foe'&&d.skill?d.skill+(d.second?' ／ 第二 '+d.second.text:''):skDesc(d,star)}
 
 const mcLab=d=>d.combo?'':d.mc?'マナ'+d.mc:'';
 
 /* ================= 戦闘エンジン ================= */
-function baseStats(u){const d=U[u.id],m=(live&&d.sp!=="foe"?live.scale:CFG.star)[u.star||1]*(u.up?CFG.upMul:1)*(u.sc||1),b=u.bonus||0,q=u.perm||{},g=k=>Math.round(q[k]||0);const ka=u.sca||1,kd=u.scd||1;return{pa:Math.round(d.pa*m*ka)+b+g('pa'),ma:Math.round(d.ma*m*ka)+b+g('ma'),pd:Math.round(d.pd*m*kd)+b+g('pd'),md:Math.round(d.md*m*kd)+b+g('md')}}
+function baseStats(u){const d=U[u.id],m=(live&&d.sp!=="foe"?live.scale:CFG.star)[u.star||1]*(u.up?CFG.upMul:1)*(u.sc||1),b=u.bonus||0,q=u.perm||{},g=k=>Math.round(q[k]||0)+(u.training?.[k]||0);const ka=u.sca||1,kd=u.scd||1;return{pa:Math.round(d.pa*m*ka)+b+g('pa'),ma:Math.round(d.ma*m*ka)+b+g('ma'),pd:Math.round(d.pd*m*kd)+b+g('pd'),md:Math.round(d.md*m*kd)+b+g('md')}}
 const uval=u=>{const b=baseStats(u);return b.pa+b.ma+b.pd+b.md};
 function dieInfo(faces){const sets={},js={};let filled=0,king=false;
   faces.forEach(u=>{if(!u)return;filled++;const d=U[u.id];(sets[d.sp]=sets[d.sp]||new Set()).add(u.id);d.jobs.forEach(j=>(js[j]=js[j]||new Set()).add(u.id));if(d.third==='king')king=true});
@@ -1735,6 +1927,121 @@ function tot(A){let pa=0,ma=0,pd=0,md=0,dm=0;
   for(const e of A.ents.concat(A.subs)){if(e.u){const m=fin(e,'ma');pa+=fin(e,'pa');ma+=m;if(e.d.sp==='dragon')dm+=m;pd+=fin(e,'pd');md+=fin(e,'md')}else if(e.spore)pa+=e.spore.pa}
   const w=(A.st.weak>0?.75:1)*(1+(A.c.esc||0))*(1-(A.c.atkCut||0));
   const result={pa:pa*w,ma:ma*w,dm:dm*w,pd:Math.max(0,(pd+A.c.pdAdd+A.carry)*A.c.pdMul-A.perm.pd),md:Math.max(0,(md+(A.c.mdAdd||0))*A.c.mdMul-A.perm.md)};return live?live.total(A,result):result}
+function enemyCast(E,di,f,def,text,stage='第一'){
+  const name=stage==='固有'?E.name:def.name+(def.second?'・'+stage:'');
+  E.casts.push({di,face:f,name,text,stage,art:def.art,top:E.ents.some(e=>e.di===di&&e.face===f),enemyHp:E.hp});
+  E.L.push(['e','✦'+name+'：'+text]);
+}
+// 第一スキルは表・裏・横のどこでも、マナ獲得後に1回だけ解決する。
+function enemyActives(E,P,chain){
+  if(E.hp<=0)return;
+  E.dice.forEach((d,di)=>d.faces.forEach((u,f)=>{
+    if(!u)return;
+    const def=U[u.id];
+    if(!def.action||d.mana[f]<def.mc||!unitAt(E,di,f)||E.sleeping)return;
+    const host=E.ents.find(e=>e.di===di&&e.u);
+    let text=def.skill,refund=0;
+    if(def.action==='brace'){
+      if(!host)return;
+      const stat=E.magicShield?'md':'pd';
+      host.flat[stat]+=def.power;text=SLAB[stat]+'＋'+def.power;
+    }else if(def.action==='stoneFist'||def.action==='gore'){
+      if(!host)return;
+      host.flat.pa+=def.power;
+    }else if(def.action==='order'){
+      if(!host)return;
+      host.flat.pd+=def.power;host.flat.md+=def.power;
+    }else if(def.action==='ignite'){
+      if(!host)return;
+      host.flat.ma+=def.power;d.heat=(d.heat||0)+1;
+    }else if(def.action==='chant'){
+      if(!host)return;
+      host.flat.ma+=def.power;
+    }else if(def.action==='restore'){
+      const heal=Math.min(E.maxHp-E.hp,def.power);
+      E.hp+=heal;text='敵軍のHP＋'+heal;
+    }else if(def.action==='acid'){
+      P.perm.pd+=def.power;text='自軍の物防−'+def.power+'（累計−'+P.perm.pd+'）';
+    }else if(def.action==='silence'){
+      P.c.magicLoss=def.power;
+    }else if(def.action==='frenzy'){
+      E.frenzy=(E.frenzy||0)+def.power;
+      if(host)host.flat.pa+=def.power;
+      text='敵の物攻＋'+def.power+'（累計＋'+E.frenzy+'）';
+    }else if(def.action==='steal'){
+      // 同量ならダイス順、面順。多面の共有マナは1体分だけ移す。
+      let target=null,most=0;
+      for(const t of chain.units)if(t.d.mana[t.f]>most){target=t;most=t.d.mana[t.f]}
+      if(target){
+        refund=Math.min(most,def.power);
+        chain.set(target,most-refund);
+        if(target.group)target.group.g.stored=most-refund;
+        text=U[target.u.id].name+'からマナ'+refund+'吸収';
+      }else text='吸収できるマナなし';
+    }else throw Error('不明な敵スキル '+def.action);
+    d.mana[f]=refund;
+    enemyCast(E,di,f,def,text);
+  }));
+}
+// 同じ投の援護と第一を解決してから、各ダイスの条件を一度だけ判定。
+const wakeTarget=E=>Math.floor(E.maxHp*E.mods.wakePct/100);
+function magicShieldAt(m,t){return Math.floor((t-1)/m.shieldTurns)%2===1}
+function harvestSeeds(E,attack){
+  const d=E.dice[0],limit=E.mods.seedLimit;
+  d.seeds=Math.max(0,Math.min(limit,(d.seeds||0)+Math.sign(attack.ma-attack.pa)));
+  E.L.push(['e','魔喰いの種　'+d.seeds+'/'+limit+'（物攻'+attack.pa+'・魔攻'+attack.ma+'）']);
+}
+function enemySecondaries(B){
+  const {E,t}=B,m=E.mods;
+  if(E.hp<=0||E.sleeping||!m)return;
+  E.dice.forEach((d,di)=>{
+    const host=E.ents.find(e=>e.di===di&&e.u);
+    const swapped=m.shieldTurns&&t>1&&(t-1)%m.shieldTurns===0;
+    const lost=(E.shieldHP??E.maxHp)-B.pre.e;
+    if(swapped){
+      E.shieldHP=B.pre.e;
+      if(lost>=m.breakHP)E.L.push(['e','盾を突破。切替時の反撃を阻止']);
+    }
+    if(!host)return;
+    const burst=m.period&&t%m.period===0;
+    if(burst){
+      host.flat.ma+=m.burstMA;
+      enemyCast(E,di,host.face,host.d,'暴走　魔攻＋'+m.burstMA,'固有');
+    }
+    const charge=m.chargeEvery&&t%m.chargeEvery===0;
+    if(charge){
+      host.flat.pa+=m.chargePA;
+      enemyCast(E,di,host.face,host.d,'突進　物攻＋'+m.chargePA,'固有');
+    }else if(m.chargeEvery&&t>1&&(t-1)%m.chargeEvery===0){
+      host.mul.pd=host.mul.md=0;
+      E.L.push(['e','突進の反動で物防・魔防0']);
+    }
+    d.faces.forEach((u,f)=>{
+      const def=u&&U[u.id],s=def?.second;
+      if(!s||!unitAt(E,di,f))return;
+      let text;
+      if(s.kind==='riposte'&&swapped&&lost<m.breakHP){
+        const k=E.magicShield?'ma':'pa';
+        host.flat[k]+=s.power;text='盾の反撃　'+SLAB[k]+'＋'+s.power;
+      }else if(s.kind==='fury'&&charge&&B.pre.e*2<=E.maxHp){
+        host.flat.pa+=s.power;text='怒りの突進　物攻＋'+s.power;
+      }else if(s.kind==='roots'&&m.seedLimit&&d.seeds>=m.seedLimit){
+        d.seeds=0;host.flat.pa+=s.power;text='根の一撃　物攻＋'+s.power;
+      }else if(s.kind==='wake'&&m.sleep&&t===m.sleep+1){
+        if(B.pre.e<=wakeTarget(E)){E.L.push(['e','覚醒の一撃を阻止']);return}
+        host.flat.pa+=s.power;text='覚醒の一撃　物攻＋'+s.power;
+      }else if(s.kind==='rally'&&m.orders&&d.assists>=m.orders&&
+          E.casts.some(c=>c.stage==='第一'&&c.di===di&&c.face===f)){
+        d.assists-=m.orders;
+        host.flat.pa+=s.power;text='連携攻撃　物攻＋'+s.power;
+      }else if(s.kind==='overheat'&&burst&&d.heat){
+        const bonus=d.heat*s.power;
+        host.flat.ma+=bonus;text='熱'+d.heat+'消費　魔攻＋'+bonus;d.heat=0;
+      }else return;
+      enemyCast(E,di,f,def,text,'第二');
+    });
+  });
+}
 function doThrow(B){
   const P=B.P,E=B.E,L=[];B.t++;B.h1=B.h2=null;for(const A of [P,E]){A.buffs=A.buffs||[];A.casts=[];A.healed=0}P.tnow=B.t;E.tnow=B.t;B.L=L;P.me='p';E.me='e';B.pre={p:P.hp,e:E.hp};
   const nm=A=>A.me==='p'?'自軍':'敵軍',pairs=[[P,E],[E,P]],sideF=f=>[0,1,2,3,4,5].filter(x=>x!==f&&x!==(f^1));
@@ -1758,7 +2065,14 @@ function doThrow(B){
       if(hasA('allout'))A.ents.forEach(e=>{if(e.u)sideF(e.face).forEach(f=>{if(unitAt(A,e.di,f)){const x=mkEnt(A,e.di,f,{sub:true,w:bv('allout')/100});x.mul.pd=0;x.mul.md=0;A.subs.push(x)}})})}
   }
   const M=E.mods||{};
-  if(M.sleep&&B.t<=M.sleep){E.ents.forEach(e=>{if(e.u){e.mul.pa=0;e.mul.ma=0}});L.push(['e','眠っている（攻撃しない'+(M.sleep>B.t?'。あと'+(M.sleep-B.t)+'投眠る':'。次の投で起きる')+'）'])}else if(M.sleep&&B.t===M.sleep+1)L.push(['e','巨像が目を覚ました'])
+  if(M.seedLimit)E.seedsBefore=E.dice[0].seeds||0;
+  if(M.shieldTurns){
+    E.magicShield=magicShieldAt(M,B.t);
+    if(E.magicShield)for(const e of E.ents)if(e.u)[e.base.pd,e.base.md]=[e.base.md,e.base.pd];
+    L.push(['e',E.magicShield?'魔法盾：魔防が高い':'物理盾：物防が高い']);
+  }
+  E.sleeping=B.t<=M.sleep;
+  if(E.sleeping){E.ents.forEach(e=>{if(e.u){e.mul.pa=0;e.mul.ma=0}});L.push(['e','眠っている（攻撃しない'+(M.sleep>B.t?'。あと'+(M.sleep-B.t)+'投眠る':'。次の投で起きる')+'）'])}else if(M.sleep&&B.t===M.sleep+1)L.push(['e',E.name+'が目を覚ました'])
   if(M.mirror&&Math.floor((B.t-1)/2)%2===1){E.ents.forEach(e=>{if(e.u){const t=e.base.pd;e.base.pd=e.base.md;e.base.md=t}});L.push(['e','鏡：物防と魔防が入れ替わっている'])}
   if(B.t===1){if(M.shuffle)L.push(['e','入れ替え：自軍の各ダイスの面を並べ替えた']);if(E.stolen)L.push(['e','釣り人：'+E.stolen.name+'の面を封じ、その攻撃を奪った'])}
   const blankP=e=>{e.u=null;e.blank=true;P.subs=P.subs.filter(s=>s.di!==e.di)};
@@ -1813,6 +2127,8 @@ function doThrow(B){
   rolesApply(P,E);rolesApply(E,P);if(live)E.debuffSource=P.c;P._s1=snapStats(P);E._s1=snapStats(E);P._t1=tot(P);E._t1=tot(E);
   const chain=live?live.turn(B):new ComboTurn(B);
   chain.start();if(live)live.after(P);
+  enemyActives(E,P,chain);
+  if(M.sleep||M.orders||M.period||M.shieldTurns||M.chargeEvery||M.seedLimit)enemySecondaries(B);
   // 6. スキル、固め、揃い
   for(const [A,D] of pairs){const T=tops(A);if(A!==P){hookV2(A,D,T,B);castAny(A,D,T,B);fairyCast(A,D,T,B);}
     for(const e of T){if(A===P||e.d.kind==='none')continue;const d=A.dice[e.di],inf=d.info;e.mana=d.pre[e.face];if(e.d.mc===0||d.pre[e.face]<e.d.mc-1e-6)continue;if(e.d.sk&&ext(d).spent[e.face]>=2)continue;d.mana[e.face]=0;e.cast=true;if(A===P)relH('cast',A);
@@ -1893,7 +2209,10 @@ function doThrow(B){
       raw-=blocked;
       if(blocked)L.push(['p','障壁で'+blocked+'軽減']);
     }
-    const dealt=hurt(D,raw);if(D.mods&&D.mods.thornP&&dealt>0){const r=Math.max(1,Math.round(dealt*D.mods.thornP));hurt(A,r);L.push([D.me,'トゲ：'+r+'ダメージを返した'])}
+    const dealt=hurt(D,raw);if(D.mods?.thornP&&dealt>0&&(!D.mods.surviveOnly||D.hp>0)){
+      const r=Math.max(1,Math.round(dealt*D.mods.thornP)),before=A.hp;
+      hurt(A,r);A.reflected=before-A.hp;L.push([D.me,'トゲ：'+A.reflected+'ダメージを返した'])}
+    else A.reflected=0;
     A.view={pa:Math.round(pa),ma:Math.round(ma),epd:Math.round(td.pd),emd:Math.round(td.md),dP:Math.round(dP),dM:Math.round(dM),pierce:Math.round(pierce),weak:A.st.weak>0,raw,dealt,hpAfter:D.hp};
     L.push([A.me,nm(A)+'の攻撃：物'+A.view.pa+'−'+A.view.epd+'、魔'+A.view.ma+'−'+A.view.emd+(pierce?'、防御無視'+A.view.pierce:'')+(v>1?'、脆弱×1.25':'')+' → '+raw+'ダメージ']);
     if(A.c.addPoison){D.st.poison+=A.c.addPoison;L.push([A.me,'鱗：毒'+A.c.addPoison])}
@@ -1916,8 +2235,9 @@ function doThrow(B){
     return end('win');
   }
   attack(P,E);drainHeal(P,L);B.h1={p:Math.max(0,P.hp),e:Math.max(0,E.hp)};if(E.hp<=0)return end('win');if(P.hp<=0)return end('lose');
+  if(M.seedLimit)harvestSeeds(E,P.view);
   const hpBefore=P.hp;
-  attack(E,P);colTake(P);
+  if(!E.sleeping){attack(E,P);colTake(P)}
   if(P.hp>0&&E.hp>0){
     if(live){chain.endDamage();chain.finishTurn()}else{if(P.hp<hpBefore)chain.emit('loss');chain.resolve()}
   }drainHeal(E,L);B.h2={p:Math.max(0,P.hp),e:Math.max(0,E.hp)};if(P.hp<=0)return end('lose');if(E.hp<=0)return end('win');
@@ -1952,24 +2272,24 @@ function unlockLv(di){for(let l=1;l<=CFG.maxLv;l++)if(CFG.faces[l]>di*6)return l
 function rollUnitId(level){const o=CFG.odds[Math.max(1,Math.min(CFG.maxLv,level))];let r=rnd(100);for(let c=0;c<5;c++){if(r<o[c])return pick(BYCOST[c+1]);r-=o[c]}return pick(BYCOST[1])}
 /* ================= ボスレリック（24個・強さは旧銀相当に統一。代償つきのものあり）と通常レリック ================= */
 /* ===== 換算表（仮）。イベントとレリックの数値はすべてここから計算する =====
-   ■お金の物差し：fight=1戦の収入 xp=経験値1 hp=今のHP1 maxHp=最大HP1（章ごと。その後の全回復の回数で下がる）
+   ■お金の物差し：xp=経験値1 hp=今のHP1 maxHp=最大HP1（章ごと。その後の全回復の回数で下がる）
    ■強さの物差し：盤面の強さ＝ダイスにいる全員のステータスの合計。boardStats/boardUnits=章のなかばの目安
      goldPerStat=ステータス1をショップで買うのにかかるゴールド（章ごと。序盤は安く、終盤は高い）
-     → 盤面の強さ1%のゴールド＝boardStats×1%×goldPerStat（1戦の収入10ゴールドで、第1章は約17%、第2章は約4%、第3章は約1%強くなる）
+     → 盤面の強さ1%のゴールド＝boardStats×1%×goldPerStat
    ■レリックの値打ち（tierPct）は「盤面の強さの何%か」で書く。お金や経験値をくれるレリックは、そのときの章のゴールドに直して数値を決める
-   ■イベントの選択肢の点数の目標（net）は「何戦ぶんの収入か」で書く（trade=迷う取り引き gift=得をする選択肢 big=大当たり枠）
+   ■イベントの純予算は eventBudget。現金の支給は戦闘と別にしない。
    そのほか：throws=1戦の投数 castMul=スキル1回がそのクリーチャーのステータス何回ぶんか mcAvg=最大マナの平均
      foeDmgPerFight=1戦で受けるダメージ foeHp=敵のHP（章のなかば） eliteRate/chestRate/sellRate=1戦あたりの強敵・宝箱・売却の回数
      shares=条件に当てはまる割合の目安 */
-CFG.val={fight:5,xp:1,hp:.5,maxHp:[1,.75,.5],
-  goldPerStat:[.3,.45,.7],boardStats:[200,600,1100],boardUnits:[7,11,14],carryMul:2,upMul:CFG.upMul,upRand:.7,avgStar:1.6,
-  throws:6,castMul:3,mcAvg:6,castsPerFight:3,foeDmgPerFight:[20,30,40],foeHp:[64,96,128],
+CFG.val={xp:1,hp:.5,maxHp:[1,.75,.5,.4],
+  goldPerStat:[.3,.45,.7,.85],boardStats:[200,600,1100,1500],boardUnits:[7,11,14,16],carryMul:2,upMul:CFG.upMul,upRand:.7,avgStar:1.6,
+  throws:6,castMul:3,mcAvg:6,castsPerFight:3,foeDmgPerFight:[20,30,40,50],foeHp:[64,96,128,160],
   fightsPerAct:6,eliteRate:.15,chestRate:.35,sellRate:1,levelsPerAct:2,xpBuysPerFight:1,rerollsPerFight:2,unitRandMul:1.5,
-  tierPct:{c:3,u:5,r:9,boss:16},net:{trade:0,gift:1.5,big:3}};
+  tierPct:{c:3,u:5,r:9,boss:16}};
 const VV=CFG.val,rd=Math.round;
-VV.net={trade:VV.net.trade*VV.fight,gift:VV.net.gift*VV.fight,big:VV.net.big*VV.fight};
+const actIncome=(a=actNow())=>CFG.income+a-1;
 const actNow=()=>(typeof G!=='undefined'&&G&&G.act)||1;
-const ai=a=>Math.min(3,Math.max(1,a||actNow()))-1;
+const ai=a=>Math.min(CFG.acts,Math.max(1,a||actNow()))-1;
 const mV=a=>VV.maxHp[ai(a)];
 const gS=a=>VV.goldPerStat[ai(a)],bS=a=>VV.boardStats[ai(a)],bU=a=>VV.boardUnits[ai(a)];
 const pctG=a=>.01*bS(a)*gS(a);                                 // 盤面の強さ1%のゴールド
@@ -2260,7 +2580,9 @@ const augOpt=k=>G&&G.augOpt?G.augOpt[k]:undefined;
 const xpC=()=>CFG.xpCost;
 const needStar=s=>s===1&&hasA('elite')?2:3;
 function offerAug(tier,next){G.aug=G.aug||[];G.augOpt=G.augOpt||{};const ks=Object.keys(AUG).filter(k=>AUG[k].t===tier&&!G.aug.includes(k)).sort(()=>Math.random()-.5),out=[];let econ=0;
-  for(const k of ks){if(out.length>=3)break;if(AUG[k].econ){if(econ)continue;econ++}out.push(k)}
+  for(const k of ks){if(out.length>=3)break;
+    if(k==='few'&&G.dice[2].filter(Boolean).length+benchCount()>CFG.bench)continue;
+    if(AUG[k].econ){if(econ)continue;econ++}out.push(k)}
   G.augOffer={tier,keys:out,next,sel:null};G.sel=null;G.phase='aug'}
 function giveUnit(id,star){if(star===1)return addUnit(id);const i=G.bench.indexOf(null);if(i<0){G.gold+=U[id].cost*CFG.sellMul[star];G.msg+='（ベンチがいっぱいのため売値を受け取りました）';return false}
   const uid='u'+(G.seq++);G.units[uid]={uid,id,star,bonus:0,avatar:''};G.bench[i]=uid;mergeStars(id);return true}
@@ -2273,7 +2595,11 @@ function applyAug(k,o){G.aug.push(k);if(o===undefined&&BV[k])o=BV[k]();if(o!==un
   if(k==='mixed')hp(10);if(k==='forge')hp(15);
   if(k==='mirror')hp(25);
   if(k==='crown')hp(10);if(k==='invest')hp(10);if(k==='allout')hp(10)
-  if(k==='elite')refreshShop();
+  if(k==='elite'){
+    // ★1の必要数が3から2に変わる時点で、既存のペアも合成する。
+    for(const id of new Set(owned().map(u=>u.id)))mergeStars(id);
+    refreshShop();
+  }
   if(k==='few')G.dice[2].forEach((uid,f)=>{if(uid){const i=G.bench.indexOf(null);if(i>=0){G.bench[i]=uid;G.dice[2][f]=null}}});
   const nx=G.augOffer.next;G.augOffer=null;
   if(typeof nx==='number'){const m=G.msg;offerAug(nx,'act');G.msg=m}else if(nx==='act'){const m=G.msg;nextAct();G.msg=m+'。'+G.msg}else G.phase='map'}
@@ -2295,6 +2621,10 @@ function addUnit(id){if(!canAdd(id))return false;const uid='u'+(G.seq++);G.units
   if(G.bench.length>CFG.bench){const x=G.bench.pop();if(x){const k=G.bench.indexOf(null);G.bench[k]=x}}
   return true}
 function mergeStars(id){for(let s=1;s<3;s++){const n=needStar(s),l=owned().filter(u=>u.id===id&&u.star===s);if(l.length>=n){l.sort((a,b)=>(locate(b.uid).die?1:0)-(locate(a.uid).die?1:0));const keep=l[0];
+    for(const u of l.slice(1,n))if(u.training){
+      keep.training=keep.training||{};
+      for(const [k,v] of Object.entries(u.training))keep.training[k]=(keep.training[k]||0)+v;
+    }
     keep.bonus=Math.max(...l.slice(0,n).map(u=>u.bonus));keep.star=s+1;if(l.slice(0,n).some(x=>x.up))keep.up=true;relH('merge',keep);l.slice(1,n).forEach(x=>removeUnit(x.uid));G.msg=U[id].name+' が★'+(s+1)+'になりました'}}}
 function sellUnit(uid){const u=G.units[uid];G.gold+=U[u.id].cost*CFG.sellMul[u.star];relH('sell',u);removeUnit(uid)}
 function bigOwner(di,fi){const r=G.dice[di];for(let f=0;f<6;f++){const u=r[f];if(!u||f===fi||!G.units[u])continue;const bf=live?live.slots(G.units[u],f):BIGF(G.units[u].id,f);if(bf&&bf.includes(fi))return{uid:u,f}}return null}
@@ -2319,42 +2649,80 @@ function genMap(){const R=CFG.floors,TR=4,rows=[];for(let r=0;r<R;r++)rows.push(
       ps.some(p=>p.next.some(x=>x!==c&&rows[r][x]&&rows[r][x].type===t&&x<c));
     let t='battle';for(let k=0;k<12;k++){let x=Math.random(),cand='battle';for(const [ty,w] of W){if(x<w){cand=ty;break}x-=w}if(!bad(cand)){t=cand;break}}
     if(bad(t)){const alt=['battle','event','elite','rest','altar'].find(y=>!bad(y));if(alt)t=alt}n.type=t}
-  return{rows,path:[]}}
+  return{rows,path:[],normalKeys:[]}}
+const OPENING_COUNT=3;
+function restoreNormalKeys(g){
+  if(Array.isArray(g.map.normalKeys))return;
+  // 旧データの「？」は戦闘かどうかが全件残っていない。経路と直近の敵で確認できる分だけ復元。
+  const path=g.map.path||[],last=g.enemy;
+  const count=path.filter(pos=>{
+    const [r,c]=pos.split(':').map(Number),t=g.map.rows[r]?.[c]?.type;
+    return t==='battle'||(t==='event'&&last?.mystery&&last.floor===r+1);
+  }).length;
+  const known=(g.recent||[]).filter(k=>['weak','strong'].includes(ENC[k]?.pool));
+  g.map.normalKeys=known.reverse();
+  while(g.map.normalKeys.length<count)g.map.normalKeys.unshift(null);
+}
 function reachable(r,c){if(G.phase!=='map')return false;const R=CFG.floors;if(!G.pos)return r===0&&!!G.map.rows[0][c];if(G.pos.r===R-1)return r===R;if(r!==G.pos.r+1||r>=R)return false;return G.map.rows[G.pos.r][G.pos.c].next.includes(c)}
 function playerDice(){if(live)return live.dice();const sh=shape(G.level),fo=hasA('forge')?augOpt('forge'):null;return G.dice.map((f,di)=>{const faces=f.map((u,fi)=>{const x=u?G.units[u]:null;return x&&fo&&fo[0]===di&&fo[1]===fi?Object.assign({},x,{star:Math.min(3,x.star+1)}):x});faces.forEach((x,fi)=>{if(!x||f[fi]==null)return;const bf=BIGF(x.id,fi);if(bf)bf.forEach(g=>{if(g!==fi&&sh[di][g]&&!faces[g])faces[g]=x})});faces.mine=true;faces.di=di;return{faces,open:sh[di]}})}
 /* 基準（12月9日）：種族狙いの自動プレイ（5ゴールド）の盤面を「何体分か」に直す。表に出る体数(置いた数÷6)＋★2を0.8体分＋種族1段階を1体分＋ロール1段階を0.5体分、×平均コストの1体の能力÷2。前後の階でならした値 */
+// 暫定の第4章基準は第3章末から1階あたり+3。
 const ENEMY_BASE={pa:[18.7,22.9,27.1,30.7,32.2,35.6,40.1,44.2,47.2,51.5,55.3,58.8,61.3,65.6,69.3,73.2,74.7,76.4,77.7,81.1,83.9,85.9,89.2,95.7,102.9,107.3,109.3,110.7,113.5,116.2],pd:[18.7,22.9,27.1,30.7,32.2,35.6,40.1,44.2,47.2,51.5,55.3,58.8,61.3,65.6,69.3,73.2,74.7,76.4,77.7,81.1,83.9,85.9,89.2,95.7,102.9,107.3,109.3,110.7,113.5,116.2]};
-function genEnemy(floor,type){const act=G.act||1;if(!G.bossId)G.bossId=pick(ENCP['boss'+act]);
-  const pool=type==='boss'?[G.bossId]:ENCP[(type==='elite'?'elite':floor<=3?'weak':'strong')+act];let c=pool.filter(k=>!(G.recent||[]).includes(k));if(!c.length)c=pool;
-  const key=pick(c);if(type!=='boss')G.recent=[key].concat(G.recent||[]).slice(0,2);const X=ENC[key],m=CFG.actBase[act-1]+(act===1?CFG.enemyGrow:CFG.enemyGrow2)*(floor-1);
+for(const values of Object.values(ENEMY_BASE))for(let i=0;i<CFG.floors;i++)values.push(values.at(-1)+3);
+// 自動ランでの初期校正。序盤の急死を抑え、章の後半に負荷を寄せる。
+const enemyPressure={act:[1.35,1.35,1.55,2.45],weak:[1,1,1,.88],boss:[1,1.12,1.15,1],
+  byId:{b_seal:.94,b_mirror:1.24,b2_twins:1.12,s3_angler:.9,b4_dawn:.95,b4_night:1.13}};
+function genEnemy(floor,type,normalNo=G.map.normalKeys.length+1){const act=G.act||1;if(!G.bossId)G.bossId=pick(ENCP['boss'+act]);
+  const opening=type!=='boss'&&type!=='elite'&&normalNo<=OPENING_COUNT;
+  const pool=type==='boss'?[G.bossId]:ENCP[(type==='elite'?'elite':opening?'weak':'strong')+act];
+  const avoid=opening?[...G.map.normalKeys,...(G.recent||[])]:G.recent||[];
+  let c=pool.filter(k=>!avoid.includes(k));if(!c.length)c=pool;
+  const key=pick(c);if(type!=='boss')G.recent=[key].concat(G.recent||[]).slice(0,2);const X=ENC[key];
   /* 敵の数値（12月8日）：手作りの編成と特徴はそのまま、合計だけを式で決める。基準＝その階の基準の味方の攻撃・防御（ENEMY_BASEの説明を参照）。
      g＝弱い組0.8・強い組1.0・強敵1.2・ボス1.4。敵の防御＝A×0.35g、敵のHP＝A×(1−0.35g)×4g、敵の攻撃＝D×0.25＋2g（A・D＝基準の味方の攻撃・防御の合計）。
      攻撃の係数0.25は模擬戦で合わせた値（D×1だと物理・魔法が別々に通るため1戦で25〜100削られた） */
-  const ix=Math.min(29,(act-1)*10+Math.max(0,Math.min(9,floor-1))),A0=ENEMY_BASE.pa[ix],D0=ENEMY_BASE.pd[ix],g=type==='boss'?1.4:type==='elite'?1.2:floor<=3?.8:1;
-  const ev=(f)=>X.dice.reduce((s,fs)=>s+fs.reduce((t,id)=>t+(id?f(U[id]):0),0)/6,0),ea0=ev(d=>d.pa+d.ma)||1,ed0=ev(d=>d.pd+d.md)||1;
-  const tA=D0*.25+2*g,tD=A0*.35*g,sca=tA/ea0,scd=tD/ed0,hp=Math.round(A0*(1-.35*g)*4*g);
-  const dice=X.dice.map(fs=>({faces:fs.map(id=>id?{id,star:1,bonus:0,avatar:'',sca,scd}:null),open:Array(6).fill(true)}));
+  const strengthFloor=opening?normalNo:floor;
+  const ix=(act-1)*CFG.floors+Math.max(0,Math.min(CFG.floors-1,strengthFloor-1)),A0=ENEMY_BASE.pa[ix],D0=ENEMY_BASE.pd[ix],g=type==='boss'?1.4:type==='elite'?1.2:opening?.8:1;
+  const rate=enemyPressure.act[act-1]*(enemyPressure[X.pool]?.[act-1]??1)*(enemyPressure.byId[key]??1);
+  const tA=(D0*.25+2*g)*rate,tD=A0*.35*g,hp=Math.round(A0*(1-.35*g)*4*g);
+  const bonus=act===1?(act1BudgetBonus[X.pool]??0):0;
+  const layout=X.faces?gradedFaces(X,Math.round(tA+tD)+bonus):X.dice;
+  const ev=f=>layout.reduce((s,fs)=>s+fs.reduce((t,id)=>t+(id?f(U[id]):0),0)/6,0)||1;
+  const sca=X.fixedStats?1:tA/ev(d=>d.pa+d.ma),scd=X.fixedStats?1:tD/ev(d=>d.pd+d.md);
+  const dice=layout.map(fs=>({faces:fs.map(id=>id?{id,star:1,bonus:0,avatar:'',sca,scd}:null),open:Array(6).fill(true)}));
   return{type,floor,key,sc:sca,hp,dice,name:X.name,concept:X.c,rule:X.rule||'',mods:X.mods||{}}}
+const mysteryChance=()=>Math.min(100,10*((G.quietRooms||0)+1));
 function enterNode(r,c){const R=CFG.floors;G.msg='';G.est=null;G.sel=null;G.pos={r,c};G.map.path.push(r+':'+c);
-  const type=r===R?'boss':G.map.rows[r][c].type;
+  let type=r===R?'boss':G.map.rows[r][c].type;
+  const mystery=type==='event';
+  if(mystery){
+    if(rnd(100)>=mysteryChance()){G.quietRooms=(G.quietRooms||0)+1;startEvent();return}
+    G.quietRooms=0;type='battle';
+  }
   if(type==='rest'){G.rest={};G.phase='rest';return}
-  if(type==='event'){startEvent();return}
   if(type==='altar'){altarStart();return}
   if(type==='treasure'){relH('chest');G.treasure=drawRelic();G.treasure2=relOwn().includes('tmap')?drawRelic([G.treasure]):null;G.treasureSrc='chest';G.phase='treasure';return}
-  G.enemy=genEnemy(r+1,type);G.showFoe=true;refreshShop();G.freeRR=true;G.rrN=0;G.fb=0;G.phase='prep'}
+  G.enemy=genEnemy(r+1,type);G.enemy.mystery=mystery;
+  if(type==='battle')G.map.normalKeys.push(G.enemy.key);
+  G.showFoe=true;refreshShop();G.freeRR=true;G.rrN=0;G.fb=0;G.phase='prep'}
 function newBattle(){const X=G.enemy,E=mkArmy(X.name,X.dice,X.hp,X.hp),P=mkArmy('自軍',playerDice(),G.hp,G.maxHp),M=E.mods=X.mods||{};E.scl=X.sc||1;
   if(M.thorns)E.st.thorns=Math.round(M.thorns*E.scl);
   if(M.shuffle)P.dice.forEach(d=>{const ix=[0,1,2,3,4,5].filter(f=>d.open[f]),v=ix.map(f=>d.faces[f]).sort(()=>Math.random()-.5);ix.forEach((f,i)=>d.faces[f]=v[i])});
   if(M.steal){let best=null,bv=-1;P.dice.forEach((d,di)=>d.faces.forEach((u,f)=>{if(u&&d.open[f]){const v=uval(u);if(v>bv){bv=v;best=[di,f,u]}}}));if(best){P.dice[best[0]].seal[best[1]]=true;const b=baseStats(best[2]);E.stolen={pa:Math.round(b.pa*.25),ma:Math.round(b.ma*.25),name:U[best[2].id].name}}}
   if(relOwn().length)relH('nb',P,E);
   if(live)live.init(P);sacSetup(P);const sn=[sealRole(P,E),fiveSetup(P,E)].filter(x=>x).join('、');extraDie(P);const B0=initBattle({P,E,t:0,done:null,hist:[]});B0.sealNote=sn;B0.fast=!!G.fastAnim;return B0}
-function nextAct(){G.act=(G.act||1)+1;G.hp=G.maxHp;G.map=genMap();G.pos=null;G.recent=[];G.bossId=pick(ENCP['boss'+G.act]);G.phase='map';G.msg='第'+G.act+'章へ進みました。HPが全回復しました'}
+function nextAct(){G.quietRooms=0;G.act=(G.act||1)+1;G.hp=G.maxHp;G.map=genMap();G.pos=null;G.recent=[];G.bossId=pick(ENCP['boss'+G.act]);G.phase='map';G.msg='第'+G.act+'章へ進みました。HPが全回復しました'}
 function estimate(n){let w=0,l=0,hp=0,th=0;for(let i=0;i<n;i++){const B=newBattle();B.sim=true;while(!B.done)doThrow(B);if(B.done==='win'){w++;hp+=G.hp-B.P.hp}else if(B.done==='lose')l++;th+=B.t}
   return{win:Math.round(100*w/n),lose:Math.round(100*l/n),loss:w?Math.round(hp/w*10)/10:0,throws:Math.round(th/n*10)/10}}
+function openEliteTreasure(){
+  G.treasure=G.evRare?relOf(['r']):drawRelic();G.evRare=false;
+  G.treasure2=relOwn().includes('tmap')?drawRelic([G.treasure]):null;
+  G.treasureSrc='elite';G.phase='treasure';
+}
 function finishBattle(B){const res=B.done,type=G.enemy.type;G.hp=Math.max(0,B.P.hp);const rw={res,gold:0,notes:[]};
   if(res==='lose'){G.phase='over';G.result=rw;return}
-  // 収入：毎戦の定額10ゴールド（利子なし）。階や強敵による上乗せはなし
-  const inc=CFG.income+(hasA('purse')?bv('purse'):0)+(hasA('invest')?bv('invest'):0);rw.gold=inc;rw.notes.push('収入+'+inc);if(B.P.undy)G.undyUsed=true;relH('inc',rw);
+  // ？での遭遇も同じ1戦として精算する。
+  const inc=actIncome()+(hasA('purse')?bv('purse'):0)+(hasA('invest')?bv('invest'):0);rw.gold=inc;rw.notes.push('収入+'+inc);if(B.P.undy)G.undyUsed=true;relH('inc',rw);
   if(B.P.chinGold){rw.gold+=B.P.chinGold;rw.notes.push('チンチロ+'+B.P.chinGold)}
   if(B.P.skGold){rw.gold+=B.P.skGold;rw.notes.push('スキルのお金+'+B.P.skGold)}
   if(B.P.kg){rw.gold+=B.P.kg;rw.notes.push('小鬼の王'+(B.P.kg>0?'+':'')+B.P.kg)}
@@ -2371,205 +2739,176 @@ const loseHp=n=>{const b=G.hp;G.hp=Math.max(1,G.hp-Math.round(n));return b-G.hp}
 const loseMax=n=>{G.maxHp=Math.max(1,G.maxHp-n);G.hp=Math.min(G.hp,G.maxHp)};
 const upUnit=uid=>{const u=G.units[uid];if(u)u.up=true;return u};
 const owned2=()=>Object.values(G.units).filter(u=>locate(u.uid));
-function addUnitStar(id,star,up){if(!G.bench.includes(null))return false;const uid='u'+(G.seq++);G.units[uid]={uid,id,star:star||1,bonus:0,avatar:'',up:!!up};G.bench[G.bench.indexOf(null)]=uid;mergeStars(id);return true}
 function relOf(rs){const own=relOwn();const c=Object.keys(REL).filter(k=>rs.includes(REL[k].r)&&!own.includes(k));return c.length?pick(c):drawRelic()}
-const gg=n=>{G.gold+=n;return n};
-const mhp=n=>{G.maxHp+=n;G.hp+=n};
-const noUp=()=>owned2().filter(u=>!u.up);
-const freeB=()=>G.bench.filter(x=>!x).length;
-const shuf=l=>l.slice().sort(()=>Math.random()-.5);
-const starUp=u=>{if(u&&u.star<3){u.star++;mergeStars(u.id)}return u};
-const relGet=rs=>{const k=rs?relOf(rs):drawRelic();giveRel(k);return '「'+REL[k].n+'」'};
-const evLeave=s=>({l:'立ち去る',d:'何も起きない',f:()=>s||'その場をあとにした'});
-// 戦う選択肢：今の階の強さで戦闘に入る。rare=勝ったときのレリックをレア確定に
-const evFight=(type,rare)=>{G.ev=null;G.evRare=!!rare;G.enemy=genEnemy(G.pos.r+1,type);G.showFoe=true;refreshShop();G.freeRR=true;G.rrN=0;G.fb=0;G.phase='prep';return ''};
-// a=出る章（0=どの章でも）。o は配列か、G.ev を受け取って配列を返す関数（くり返せるイベント用）
-// 選択肢：l=見出し d=説明 can=選べるか pick=クリーチャーを選ぶ（'up'=強化していない体／'any'／関数=絞り込み） f=結果の文。G.ev.keep=true で選択肢に戻る
-// 数値は換算表（CFG.val）から計算する。立ち去れるイベントの代償つきの選択肢は「迷う取り引き（net.trade）」、
-// 代償なしの選択肢と、立ち去れないイベントの選択肢は「得をする（net.gift）」、心の花は「大当たり（net.big）」に合わせる
-const NT=()=>VV.net.trade,NGf=()=>VV.net.gift,NB=()=>VV.net.big,cut=x=>Math.max(0,rd(x)),sellOf=u=>U[u.id].cost*CFG.sellMul[u.star],
-  unit4V=()=>4*VV.unitRandMul,hpTx=n=>n>0?'HPを'+n+'失い、':'',mxTx=n=>n>0?'。代わりに最大HP−'+n:'';
+// 予算は受け取る現金ではなく換算値。丸めは強化の実行単位ごとに行う。
+const eventWeights={gift:20,trade:30,build:20,risk:15,loss:15};
+const eventBudget=(multiple=1,a=actNow())=>(4+2*a)*multiple;
+const evLeave={l:'見送る',d:'何も受け取らずに進む',f:()=>'その場を離れた'};
+const evHeal=n=>({l:'傷を癒やす',d:'HPを'+Math.floor(n/VV.hp)+'回復',can:()=>G.hp<G.maxHp,
+  f:()=>'HPが'+healHp(Math.floor(n/VV.hp))+'回復した'});
+const evXp=n=>({l:'修練する',d:'経験値＋'+Math.floor(n/VV.xp),can:()=>G.level<CFG.maxLv,
+  f:()=>{gainXp(Math.floor(n/VV.xp));return '経験値を'+Math.floor(n/VV.xp)+'得た'}});
+const evHeart=n=>{const h=Math.floor(n/mV());return {l:'生命を宿す',d:'最大HPと現在HP＋'+h,
+  f:()=>{G.maxHp+=h;G.hp+=h;return '最大HPと現在HPが'+h+'増えた'}}};
+function paid(option,kind,cost){
+  const hp=kind==='hp',max=kind==='maxHp',suffix=hp?'HP':max?'最大HP':'G';
+  return {...option,d:suffix+'−'+cost+' ／ '+option.d,
+    can:()=>G[kind]>=cost+(hp||max?1:0)&&(!option.can||option.can()),
+    f:uid=>{if(max)loseMax(cost);else G[kind]-=cost;return suffix+'−'+cost+'。'+option.f(uid)}};
+}
+// 追加能力は本体に記録。複数面に出るユニットでは各面に効く分を先に差し引く。
+const evStats={attack:['物攻・魔攻','pa','ma'],guard:['物防・魔防','pd','md'],all:['全能力','pa','ma','pd','md']};
+const mountCount=u=>{const p=locate(u.uid);return live.slots(u,p?.fi||0).length};
+function trainGroup(name,group,stat,budget){
+  const [label,...keys]=evStats[stat],faces=group.reduce((s,u)=>s+mountCount(u),0);
+  const value=faces?Math.floor((budget+1e-9)/(gS()*keys.length*faces)):0;
+  return {l:name,d:value?group.map(unitName).join('・')+' の'+label+'＋'+value:'対象なし',
+    can:()=>value>0,f:()=>{
+      for(const u of group){
+        u.training=u.training||{};
+        for(const k of keys)u.training[k]=(u.training[k]||0)+value;
+      }
+      return name+'。'+group.length+'体の'+label+'が'+value+'上がった';
+    }};
+}
+function training(title,stat,budget,filter=()=>true){
+  const choices=onDice().filter(filter).map(u=>[u,trainGroup(title,[u],stat,budget)]);
+  return {l:title,d:'配置中の1体の'+evStats[stat][0]+'を強化。対象ごとに上昇量を確認できる',
+    can:()=>choices.some(([,o])=>o.can()),pick:u=>choices.some(([x,o])=>u===x&&o.can()),
+    preview:u=>choices.find(([x])=>u===x)[1].d,f:uid=>choices.find(([x])=>x.uid===uid)[1].f()};
+}
+function pairedTraining(b){
+  const out=[];
+  G.dice.forEach((row,di)=>{
+    for(let i=0;i<6;i+=2){
+      const a=G.units[row[i]],z=G.units[row[i+1]];
+      if(a&&z)out.push(trainGroup('ダイス'+(di+1)+'の対面組',[a,z],'all',b));
+    }
+  });
+  return [...out,evHeart(b/2)];
+}
+function losses(bridge){
+  const p=eventBudget(.5),h=Math.ceil(p/VV.hp),m=Math.ceil(p/mV());
+  const options=[
+    {l:'通行料を払う',d:'所持金−'+p+'G',can:()=>G.gold>=p,f:()=>{G.gold-=p;return p+'Gを失った'}},
+    {l:'傷を負う',d:'HP−'+h,can:()=>G.hp>h,f:()=>{loseHp(h);return 'HPを'+h+'失った'}},
+    {l:'寿命を捧げる',d:'最大HP−'+m+'（残り1まで）',f:()=>{const old=G.maxHp;loseMax(m);return '最大HPを'+(old-G.maxHp)+'失った'}}
+  ];
+  if(!bridge)options[0]={l:'仲間を逃がす',d:'ベンチの1体を手放す。売却収入なし',
+    can:()=>benchCount()>0,pick:u=>!locate(u.uid).die,f:uid=>{const n=unitName(G.units[uid]);removeUnit(uid);return n+'を見送った'}};
+  return options;
+}
 const EVT={
- /* ---------- 第1章 ---------- */
- lake:{a:1,n:'湖の主',src:'StS Big Fish',t:'大きな魚が岸に打ち上げられている。',o:()=>{const hf=p5(NGf()/VV.hp/G.maxHp*100),sc=Math.max(1,rd(NGf()/mV())),bx=cut((relAnyV()-NGf())/mV());return[
-  {l:'食べる',d:'HPを最大の'+hf+'%回復',f:()=>'HPが'+healHp(G.maxHp*hf/100)+'回復した'},
-  {l:'鱗をはがす',d:'最大HP+'+sc,f:()=>{mhp(sc);return '最大HPが'+sc+'増えた'}},
-  {l:'腹の中の箱',d:'レリック1つ'+mxTx(bx),f:()=>{const s=relGet();loseMax(bx);return s+'を得た'+(bx?'。最大HPが'+bx+'減った':'')}}]}},
- adv:{a:1,n:'倒れた冒険者',src:'StS Dead Adventurer',t:'倒れた冒険者の荷物が残っている。近くで何かが動いた。',o:()=>{const h=Math.max(1,rd((relAnyV()-NT()*2)/VV.hp));return[
-  {l:'荷物を探る',d:'半分の確率でレリック1つ、半分の確率でHPを'+h+'失う',f:()=>Math.random()<.5?relGet()+'を見つけた':'襲われてHPを'+loseHp(h)+'失った'},
-  evLeave('そっと離れた')]}},
- idol:{a:1,n:'黄金の像',src:'StS Golden Idol',t:'台座の上に黄金の像。罠の気配がする。',o:()=>{const h=rd(G.maxHp*.2),g=rd(h*VV.hp+NT());return[
-  {l:'持ち去る',d:'+'+g+'ゴールド。代わりにHPを'+h+'失う',f:()=>{gg(g);return g+'ゴールドを得た。罠でHPを'+loseHp(h)+'失った'}},
-  evLeave('像をそのままにした')]}},
- wall:{a:1,n:'入れ替えの壁',src:'StS Living Wall',t:'壁に浮かぶ顔が、取り引きをもちかけてくる。',o:()=>[
-  {l:'変える',d:'1体を同じコストの別のクリーチャーに変える（★と強化は残る）',pick:'any',f:uid=>{const u=G.units[uid],old=unitName(u),c=BYCOST[U[u.id].cost].filter(x=>x!==u.id);u.id=pick(c);mergeStars(u.id);return old+'が'+unitName(u)+'に変わった'}},
-  {l:'手放す',d:'1体を手放し、売値+'+rd(NGf())+'ゴールドを得る',pick:'any',f:uid=>{const u=G.units[uid],g=sellOf(u)+rd(NGf()),nm=unitName(u);removeUnit(uid);gg(g);return nm+'を手放し、'+g+'ゴールドを得た'}},
-  evLeave('壁をあとにした')]},
- light:{a:1,n:'光の泉',src:'StS Shining Light',t:'まぶしい光があふれる泉。',o:()=>{const h=Math.max(1,rd((2*upC()*VV.upRand-NT())/VV.hp));return[
-  {l:'光を浴びる',d:'ランダムな2体を強化。代わりにHPを'+h+'失う',can:()=>noUp().length>0,f:()=>{const l=shuf(noUp()).slice(0,2);l.forEach(u=>u.up=true);return l.map(unitName).join('と')+'を強化した。HPを'+loseHp(h)+'失った'}},
-  evLeave('泉をあとにした')]}},
- cleric:{a:1,n:'旅の僧',src:'StS The Cleric',t:'僧が治療をしてくれるという。',o:()=>{const p=rd(G.maxHp*.25*VV.hp-NT());return[
-  {l:'治療を受ける',d:p+'ゴールドでHPを最大の25%回復',can:()=>G.gold>=p,f:()=>{G.gold-=p;return 'HPが'+healHp(G.maxHp*.25)+'回復した'}},
-  evLeave('僧に礼を言って別れた')]}},
- mush:{a:1,n:'光るキノコ',src:'StS Mushrooms',t:'キノコの群れが道をふさいでいる。',o:()=>{const m=cut((G.maxHp*.25*VV.hp-NGf())/mV());return[
-  {l:'踏み込む',d:'キノコの群れと戦う（強敵戦。勝つとレリック）',f:()=>evFight('elite')},
-  {l:'食べる',d:'HPを最大の25%回復'+mxTx(m),f:()=>{const h=healHp(G.maxHp*.25);loseMax(m);return 'HPが'+h+'回復した'+(m?'。最大HPが'+m+'減った':'')}}]}},
- ooze:{a:1,n:'酸の水たまり',src:'StS Scrap Ooze',t:'酸の水たまりの底で何かが光っている。',o:E=>{const n=E.n||0,c0=Math.max(1,rd(.25*relAnyV()/VV.hp));return[
-  {l:'手を入れる',d:'HPを'+(c0+n)+'失い、'+(25+n*10)+'%の確率でレリック1つ（外れるたびに確率が上がる）',f:()=>{const lost=loseHp(c0+n);if(Math.random()<.25+n*.1)return 'HPを'+lost+'失った。'+relGet()+'を拾い上げた';G.ev.n=n+1;G.ev.keep=true;return 'HPを'+lost+'失った。何もつかめなかった'}},
-  evLeave('水たまりをあとにした')]}},
- serp:{a:1,n:'金の囁き',src:'StS Sssserpent',t:'大蛇が金貨の山を差し出してくる。',o:()=>{const g=rd(20*mV()+NT());return[
-  {l:'受け取る',d:'+'+g+'ゴールド。代わりに最大HP−20',f:()=>{gg(g);loseMax(20);return g+'ゴールドを得た。最大HPが20減った'}},
-  evLeave('大蛇の誘いを断った')]}},
- wing:{a:1,n:'翼の像',src:'StS Golden Wing',t:'翼を広げた石像。祈れば知恵を授かるという。',o:()=>{const x=rd((7*VV.hp+NGf())/VV.xp),g=rd(NGf());return[
-  {l:'祈る',d:'HPを7失い、経験値+'+x,f:()=>{const l=loseHp(7);gainXp(x);return 'HPを'+l+'失い、経験値を'+x+'得た'}},
-  {l:'像を壊す',d:'+'+g+'ゴールド（物攻か魔攻が15以上のクリーチャーがいるとき）',can:()=>owned2().some(u=>{const b=baseStats(u);return Math.max(b.pa,b.ma)>=15}),f:()=>{gg(g);return '像を砕き、'+g+'ゴールドを得た'}},
-  evLeave('像をあとにした')]}},
- /* ---------- 第2章 ---------- */
- colo:{a:2,n:'闘技場',src:'StS The Colosseum',t:'観客が新しい挑戦者を待っている。',o:[
-  {l:'戦う',d:'強敵戦。勝つとレア確定のレリック',f:()=>evFight('elite',true)},
-  evLeave('観客席を抜けて逃げた')]},
- bandit:{a:2,n:'覆面の盗賊',src:'StS Masked Bandits',t:'覆面の盗賊に囲まれた。「金を置いていけ」',o:[
-  {l:'渡す',d:'持ち金を全部渡す',f:()=>{const g=G.gold;G.gold=0;return g+'ゴールドを渡した'}},
-  {l:'戦う',d:'盗賊と戦う（通常の戦闘）',f:()=>evFight('battle')}]},
- skull:{a:2,n:'物知りの頭蓋骨',src:'StS Knowing Skull',t:'頭蓋骨が「代わりに血を」と語りかける。聞くたびに代償が増える。',o:E=>{const c=6+(E.n||0)*6,g=rd(upC()*VV.upRand),next=()=>{G.ev.n=(E.n||0)+1;G.ev.keep=true};return[
-  {l:'富を聞く',d:'HPを'+c+'失い、+'+g+'ゴールド',f:()=>{const l=loseHp(c);gg(g);next();return 'HPを'+l+'失い、'+g+'ゴールドを得た'}},
-  {l:'力を聞く',d:'HPを'+c+'失い、ランダムな1体を強化',can:()=>noUp().length>0,f:()=>{const l=loseHp(c),u=pick(noUp());u.up=true;next();return 'HPを'+l+'失い、'+unitName(u)+'を強化した'}},
-  evLeave('頭蓋骨をあとにした')]}},
- vamp:{a:2,n:'吸血の一族',src:'StS Vampires',t:'吸血の一族が仲間に加われと誘う。',o:()=>{const L=rd(G.maxHp*.2),n=Math.max(1,onDice().length),b=Math.max(1,rd((L*mV()+NT())/(4*gS()*n)));return[
-  {l:'受け入れる',d:'最大HPを'+L+'失い、ダイスにいる全員のステータス+'+b,f:()=>{loseMax(L);onDice().forEach(u=>u.bonus=(u.bonus||0)+b);return '最大HPが減り、ダイスにいる全員のステータスが'+b+'上がった'}},
-  evLeave('誘いを断った')]}},
- writing:{a:2,n:'古い碑文',src:'StS Ancient Writing / Back to Basics',t:'碑文に「単純こそ強さ」と刻まれている。',o:()=>{const k=Math.max(1,rd(NGf()/(upV(1.5)*VV.upRand))),x=rd(NGf()/VV.xp);return[
-  {l:'基本に返る',d:'1コストか2コストのランダムな'+k+'体を強化',can:()=>noUp().some(u=>U[u.id].cost<=2),f:()=>{const l=shuf(noUp().filter(u=>U[u.id].cost<=2)).slice(0,k);l.forEach(u=>u.up=true);return l.map(unitName).join('と')+'を強化した'}},
-  {l:'削ぎ落とす',d:'1体を手放し、経験値＋（売値+'+x+'）',pick:'any',f:uid=>{const u=G.units[uid],nm=unitName(u),n=rd(sellOf(u)/VV.xp)+x;removeUnit(uid);gainXp(n);return nm+'を手放し、経験値を'+n+'得た'}},
-  evLeave('碑文をあとにした')]}},
- nest:{a:2,n:'鳥の巣',src:'StS The Nest',t:'大きな鳥の巣。親鳥は留守のようだ。',o:()=>{const g=rd(NGf()),h=cut((unit4V()-NGf())/VV.hp);return[
-  {l:'卵を売る',d:'+'+g+'ゴールド',f:()=>{gg(g);return '卵を売って'+g+'ゴールドを得た'}},
-  {l:'ひなを連れ帰る',d:hpTx(h)+'ランダムな4コストを1体',can:()=>freeB()>0,f:()=>{const id=pick(BYCOST[4]),l=h?loseHp(h):0;addUnitStar(id,1);return (l?'つつかれてHPを'+l+'失った。':'')+U[id].name+'が仲間になった'}}]}},
- tome:{a:2,n:'呪われた書',src:'StS Cursed Tome',t:'読むほど命を吸う本。最後のページに何かがはさまっている。',o:E=>{const n=E.n||0,c=[2,4,6][n],fin=Math.max(1,rd((relG('r')-NT())/VV.hp-12));return(n<3?[
-  {l:'読み進める（'+(n+1)+'/3）',d:'HPを'+c+'失う',f:()=>{const l=loseHp(c);G.ev.n=n+1;G.ev.keep=true;return 'HPを'+l+'失った'}}]:[
-  {l:'最後のページ',d:'HPを'+fin+'失い、レア確定のレリック',f:()=>{const l=loseHp(fin);return 'HPを'+l+'失った。'+relGet(['r'])+'を手に入れた'}}]).concat([evLeave('本を閉じた')])}},
- joust:{a:2,n:'馬上試合',src:'StS The Joust',t:'騎士どうしの試合。どちらに賭ける？',o:()=>{const w1=rd((10+NT())/.3),w2=rd((10+NT())/.7);return[
-  {l:'弱い方に賭ける',d:'10ゴールドを賭け、30%の確率で+'+w1+'ゴールド',can:()=>G.gold>=10,f:()=>{G.gold-=10;if(Math.random()<.3){gg(w1);return '大穴が当たった。'+w1+'ゴールドを得た'}return '外れ。10ゴールドを失った'}},
-  {l:'強い方に賭ける',d:'10ゴールドを賭け、70%の確率で+'+w2+'ゴールド',can:()=>G.gold>=10,f:()=>{G.gold-=10;if(Math.random()<.7){gg(w2);return '当たり。'+w2+'ゴールドを得た'}return '外れ。10ゴールドを失った'}},
-  evLeave('試合を見ずに進んだ')]}},
- vagrant:{a:2,n:'物乞いの旅人',src:'StS Pleading Vagrant',t:'旅人が金を乞うている。荷物の中に光るものが見える。',o:()=>{const p=Math.max(1,rd(relAnyV()-NT())),m=Math.max(1,rd((relAnyV()-NT())/mV()));return[
-  {l:'施す',d:p+'ゴールドでレリック1つ',can:()=>G.gold>=p,f:()=>{G.gold-=p;return '礼に'+relGet()+'をもらった'}},
-  {l:'奪う',d:'レリック1つ。代わりに最大HP−'+m,f:()=>{const s=relGet();loseMax(m);return s+'を奪った。後ろめたさで最大HPが'+m+'減った'}},
-  evLeave('旅人をあとにした')]}},
- mausol:{a:2,n:'霊廟',src:'StS The Mausoleum',t:'封じられた棺。中から冷たい気配がする。',o:()=>{const m=Math.max(1,rd((relAnyV()-NT())/(.5*mV())));return[
-  {l:'棺を開ける',d:'レリック1つ。半分の確率で最大HP−'+m,f:()=>{const s=relGet();if(Math.random()<.5){loseMax(m);return s+'を得た。呪いで最大HPが'+m+'減った'}return s+'を得た'}},
-  evLeave('棺をそのままにした')]}},
- /* ---------- 第3章 ---------- */
- mind:{a:3,n:'心の花',src:'StS Mind Bloom',t:'花の香りが、ありえたかもしれない姿を見せる。',o:()=>{const m=cut((starUpV()-NB())/mV()),g=rd(20*mV()+NB()),h=rd(G.maxHp*.15),x=rd((h*VV.hp+NB())/VV.xp);return[
-  {l:'思い出す',d:'1体の★を1上げる（★2以下）'+mxTx(m),pick:u=>u.star<3,can:()=>owned2().some(u=>u.star<3),f:uid=>{loseMax(m);return unitName(starUp(G.units[uid]))+'になった'+(m?'。最大HPが'+m+'減った':'')}},
-  {l:'豊かさ',d:'+'+g+'ゴールド。代わりに最大HP−20',f:()=>{gg(g);loseMax(20);return g+'ゴールドを得た。最大HPが20減った'}},
-  {l:'成長',d:'経験値+'+x+'。代わりにHPを'+h+'失う',f:()=>{const l=loseHp(h);gainXp(x);return '経験値を'+x+'得た。HPを'+l+'失った'}}]}},
- moai:{a:3,n:'石の顔',src:'StS Moai Head',t:'巨大な石の顔が口を開けている。',o:()=>{const m=Math.max(1,rd((G.maxHp*.5*VV.hp-NT())/mV())),p=Math.max(1,rd(30*mV()-NT()));return[
-  {l:'身を委ねる',d:'最大HPを'+m+'失い、HPを全回復',f:()=>{loseMax(m);return 'HPが'+healHp(G.maxHp)+'回復した（全回復）'}},
-  {l:'金を差し出す',d:p+'ゴールドで最大HP+30',can:()=>G.gold>=p,f:()=>{G.gold-=p;mhp(30);return '最大HPが30増えた'}},
-  evLeave('石の顔をあとにした')]}},
- sphere:{a:3,n:'謎の球',src:'StS Mysterious Sphere',t:'守護者に囲まれた球。中に宝が見える。',o:[
-  {l:'開ける',d:'守護者と戦う（強敵戦。勝つとレア確定のレリック）',f:()=>evFight('elite',true)},
-  evLeave('球をあとにした')]},
- falling:{a:3,n:'落下',src:'StS Falling',t:'足場が崩れた。誰かの手を離さなければならない。',o:E=>{if(!E.c)E.c=shuf(owned2()).slice(0,3).map(u=>u.uid);const l=E.c.filter(id=>G.units[id]);
-  return l.length?l.map(id=>{const u=G.units[id];return{l:unitName(u)+'を手放す',d:'売値（'+sellOf(u)+'ゴールド）だけ受け取る',f:()=>{const g=sellOf(u),nm=unitName(u);removeUnit(id);gg(g);return nm+'が落ちていった。'+g+'ゴールドを拾った'}}}):[{l:'着地する',d:'何も起きない',f:()=>'無事に着地した'}]}},
- portal:{a:3,n:'秘密の扉',src:'StS Secret Portal',t:'空間に開いた扉。主のすぐ近くへ通じているという。',o:[
-  {l:'入る',d:'ボス前の休憩マスの手前まで進む（間のマスを飛ばす）',can:()=>G.pos&&G.pos.r<CFG.floors-3,f:()=>{const r=CFG.floors-2,c=[0,1,2].find(i=>G.map.rows[r][i]);G.pos={r,c};G.map.path.push(r+':'+c);return '扉を抜けると、主の城が見えた'}},
-  evLeave('扉をくぐらなかった')]},
- sensory:{a:3,n:'記憶の石',src:'StS Sensory Stone',t:'石にふれると、古い仲間の記憶がよみがえる。',o:()=>{const c=Math.max(1,rd((unit4V()-NT())/VV.hp));return [1,2,3].map(n=>({l:n+'つ思い出す',d:(n>1?'HPを'+(n-1)*c+'失い、':'')+'ランダムな4コストを'+n+'体',can:()=>freeB()>=n,f:()=>{const l=n>1?loseHp((n-1)*c):0,ids=[];for(let i=0;i<n;i++){const id=pick(BYCOST[4]);addUnitStar(id,1);ids.push(U[id].name)}return ids.join('、')+'が仲間になった'+(l?'。HPを'+l+'失った':'')}})).concat([evLeave('石から手を離した')])}},
- tomb:{a:3,n:'赤い仮面の墓',src:'StS Tomb of Lord Red Mask',t:'仮面の王の墓。財宝は持ち金と引き換えだという。',o:[
-  {l:'財宝を取る',d:'持ち金を全部失い、レア確定のレリック',f:()=>{const g=G.gold;G.gold=0;return g+'ゴールドを失い、'+relGet(['r'])+'を得た'}},
-  evLeave('墓をあとにした')]},
- halls:{a:3,n:'曲がりくねる廊下',src:'StS Winding Halls',t:'同じ廊下を何度も歩いている気がする。',o:()=>{const m=cut((G.maxHp*.25*VV.hp-NGf())/mV()),h=cut((upC()*VV.upRand-NGf())/VV.hp);return[
-  {l:'引き返す',d:'HPを最大の25%回復'+mxTx(m),f:()=>{const x=healHp(G.maxHp*.25);loseMax(m);return 'HPが'+x+'回復した'+(m?'。最大HPが'+m+'減った':'')}},
-  {l:'狂気を受け入れる',d:hpTx(h)+'ランダムな1体を強化',can:()=>noUp().length>0,f:()=>{const l=h?loseHp(h):0,u=pick(noUp());u.up=true;return unitName(u)+'を強化した'+(l?'。HPを'+l+'失った':'')}},
-  {l:'突き進む',d:'最大HPを5%失う',f:()=>{const n=Math.max(1,Math.round(G.maxHp*.05));loseMax(n);return '最大HPが'+n+'減った'}}]}},
- ghosts:{a:3,n:'亡霊の集い',src:'StS Council of Ghosts',t:'亡霊たちが、命と引き換えに力を貸すという。',o:()=>{const L=Math.floor(G.maxHp/2),k=Math.max(1,rd((L*mV()+NT())/(upC()*VV.upRand)));return[
-  {l:'受け入れる',d:'最大HPを半分失い、ランダムな'+k+'体を強化',can:()=>noUp().length>0,f:()=>{loseMax(L);const l=shuf(noUp()).slice(0,k);l.forEach(u=>u.up=true);return '最大HPが半分になり、'+l.map(unitName).join('、')+'を強化した'}},
-  evLeave('亡霊を追い払った')]}},
- blood:{a:3,n:'血の祭壇',src:'Darkest Dungeon（祭壇の珍品）',t:'血で染まった祭壇。命を捧げれば、別の命が強くなる。',o:[
-  {l:'捧げる',d:'1体を手放し、ランダムな別の1体の★を1上げる（★2以下）',pick:'any',can:()=>owned2().filter(u=>u.star<3).length>=2,f:uid=>{const nm=unitName(G.units[uid]);removeUnit(uid);const l=owned2().filter(u=>u.star<3);if(!l.length)return nm+'を捧げたが、何も起きなかった';const u=starUp(pick(l));return nm+'を捧げた。'+unitName(u)+'になった'}},
-  evLeave('祭壇をあとにした')]},
- /* ---------- どの章でも ---------- */
- shrine:{a:0,n:'祈りの祠',src:'StS Golden Shrine',t:'古い祠に金貨が供えられている。',o:()=>{const g1=rd(NGf()),g2=rd(10*mV()+NGf());return[
-  {l:'祈る',d:'+'+g1+'ゴールド',f:()=>{gg(g1);return g1+'ゴールドを得た'}},
-  {l:'祠を壊す',d:'+'+g2+'ゴールド。代わりに最大HP−10',f:()=>{gg(g2);loseMax(10);return g2+'ゴールドを得た。最大HPが10減った'}},
-  evLeave('祠をあとにした')]}},
- forge:{a:0,n:'古い鍛冶場',src:'StS Upgrade Shrine',t:'火のおこった炉がある。',o:[
-  {l:'鍛える',d:'1体を強化（ステータス×'+CFG.upMul+'）',pick:'up',f:uid=>unitName(upUnit(uid))+'を強化した'},
-  evLeave('鍛冶場をあとにした')]},
- wheel:{a:0,n:'運命の輪',src:'StS Wheel of Change',t:'大きな輪が回るのを待っている。',o:()=>{const g=rd(NGf()),m=Math.max(1,rd(NGf()/mV()));return[
-  {l:'回す',d:'+'+g+'ゴールド／最大HP+'+m+'／レリック／HP全回復／ランダムな1体を強化／HPを最大の10%失う のどれか',f:()=>{const r=Math.floor(Math.random()*6);
-    if(r===0){gg(g);return g+'ゴールドを得た'}if(r===1){mhp(m);return '最大HPが'+m+'増えた'}if(r===2)return relGet()+'を得た';
-    if(r===3)return 'HPが'+healHp(G.maxHp)+'回復した（全回復）';if(r===4){const l=noUp();if(l.length){const u=pick(l);u.up=true;return unitName(u)+'を強化した'}gg(g);return g+'ゴールドを得た'}return 'HPを'+loseHp(G.maxHp*.1)+'失った'}}]}},
- trader:{a:0,n:'顔の商人',src:'StS Face Trader',t:'顔を集めているという商人。',o:()=>{const g=Math.max(1,rd(10*VV.hp+NT()));return[
-  {l:'顔を売る',d:'+'+g+'ゴールド。代わりにHPを10失う',f:()=>{gg(g);return g+'ゴールドを得た。HPを'+loseHp(10)+'失った'}},
-  evLeave('商人をあとにした')]}},
- bonfire:{a:0,n:'焚き火の精',src:'StS Bonfire Spirits',t:'焚き火の精が捧げものを求めている。',o:()=>[
-  {l:'捧げる',d:'1体を手放す。売値の'+rd(1/VV.hp)+'倍のHPを回復、5コストなら最大HP+10も',pick:'any',f:uid=>{const u=G.units[uid],d=U[u.id],nm=unitName(u),h=rd((sellOf(u)+NT())/VV.hp);removeUnit(uid);let s=nm+'を捧げた。';if(d.cost>=5){mhp(10);s+='最大HPが10増えた。'}return s+'HPが'+healHp(h)+'回復した'}},
-  evLeave('焚き火をあとにした')]},
- altar:{a:0,n:'写しの祭壇',src:'StS Duplicator',t:'祭壇に置いたものの写しが現れるという。',o:[
-  {l:'写す',d:'1体の写し（★1）をベンチに受け取る',pick:'any',can:()=>freeB()>0,f:uid=>{const id=G.units[uid].id;addUnitStar(id,1);return U[id].name+'の写しを受け取った'}},
-  evLeave('祭壇をあとにした')]},
- dojo:{a:0,n:'道場',src:'このゲーム用（TFTの経験値）',t:'稽古をつけてくれる道場。',o:()=>{const x1=rd(NGf()/VV.xp),x2=rd((20+NGf())/VV.xp);return[
-  {l:'稽古する',d:'経験値+'+x1,f:()=>{gainXp(x1);return '経験値を'+x1+'得た'}},
-  {l:'みっちり稽古する',d:'20ゴールドで経験値+'+x2,can:()=>G.gold>=20,f:()=>{G.gold-=20;gainXp(x2);return '経験値を'+x2+'得た'}},
-  evLeave('道場をあとにした')]}},
- merchant:{a:0,n:'流れの商人',src:'このゲーム用',t:'珍しい品を並べた商人。',o:()=>{const p=Math.max(1,rd(relCUV()-NT()));return[
-  {l:'買う',d:p+'ゴールドでレリック1つ（コモンかアンコモン）',can:()=>G.gold>=p,f:()=>{G.gold-=p;return relGet(['c','u'])+'を買った'}},
-  evLeave('商人をあとにした')]}},
- gamble:{a:0,n:'賭け札',src:'このゲーム用',t:'札を1枚めくって当てる賭けに誘われた。',o:()=>{const w=rd((5+NT())/.5);return[
-  {l:'賭ける',d:'5ゴールドを賭け、半分の確率で+'+w+'ゴールド',can:()=>G.gold>=5,f:()=>{G.gold-=5;if(Math.random()<.5){gg(w);return '当たり。'+w+'ゴールドを得た'}return '外れ。5ゴールドを失った'}},
-  evLeave('賭けを断った')]}},
- egg:{a:0,n:'古い卵',src:'このゲーム用',t:'温かい大きな卵を見つけた。',o:[
-  {l:'温める',d:'ランダムな3コストを1体受け取る',can:()=>freeB()>0,f:()=>{const id=pick(BYCOST[3]);addUnitStar(id,1);return U[id].name+'がかえった'}},
-  evLeave('卵をそのままにした')]},
- campfire:{a:0,n:'生き残りの焚き火',src:'Inscryption（焚き火）',t:'生き残りたちが火で仲間を鍛えてくれる。ただし腹を空かせている。',o:E=>{const n=E.n||0,risk=n*25,b=Math.max(1,rd(NGf()/(4*gS())));return[
-  {l:'火にあたる',d:'1体のステータス+'+b+(risk?'。'+risk+'%の確率でその体を失う':'（くり返すほど失う確率が上がる）'),pick:'any',f:uid=>{const u=G.units[uid],nm=unitName(u);if(Math.random()*100<risk){removeUnit(uid);return nm+'は食べられてしまった'}u.bonus=(u.bonus||0)+b;G.ev.n=n+1;G.ev.keep=true;return nm+'のステータスが'+b+'上がった'}},
-  evLeave('焚き火を離れた')]}},
- myco:{a:0,n:'茸の学者',src:'Inscryption（Mycologists）',t:'学者たちが、同じものを2つ1つにしてみせるという。',o:[
-  {l:'合わせる',d:'同じクリーチャーで★も同じ2体を1体にして、★を1上げる',pick:u=>u.star<3&&owned2().filter(x=>x.id===u.id&&x.star===u.star).length>=2,can:()=>owned2().some(u=>u.star<3&&owned2().filter(x=>x.id===u.id&&x.star===u.star).length>=2),
-   f:uid=>{const u=G.units[uid],o=owned2().find(x=>x.uid!==uid&&x.id===u.id&&x.star===u.star);if(o.up)u.up=true;u.bonus=Math.max(u.bonus||0,o.bonus||0);removeUnit(o.uid);return unitName(starUp(u))+'になった'}},
-  evLeave('学者たちをあとにした')]},
- tailor:{a:0,n:'仕立て屋',src:'StS Designer In-Spire / Monster Train（鍛冶の商人）',t:'腕のいい仕立て屋。お代しだいで装備を整えてくれる。',o:()=>{const p1=Math.max(1,rd(upC()-NT())),p2=Math.max(1,rd(2*upC()*VV.upRand-NT()));return[
-  {l:'1体を仕立てる',d:p1+'ゴールドで1体を強化',pick:'up',can:()=>G.gold>=p1&&noUp().length>0,f:uid=>{G.gold-=p1;return unitName(upUnit(uid))+'を強化した'}},
-  {l:'まとめて仕立てる',d:p2+'ゴールドでランダムな2体を強化',can:()=>G.gold>=p2&&noUp().length>=2,f:()=>{G.gold-=p2;const l=shuf(noUp()).slice(0,2);l.forEach(u=>u.up=true);return l.map(unitName).join('と')+'を強化した'}},
-  evLeave('店をあとにした')]}},
- beacon:{a:0,n:'救難の合図',src:'FTL（救難信号）',t:'遠くで助けを求める合図が上がっている。罠かもしれない。',o:()=>{const g=rd(2*NGf());return[
-  {l:'助けに行く',d:'半分の確率で+'+g+'ゴールド、半分の確率で待ち伏せと戦う（通常の戦闘）',f:()=>{if(Math.random()<.5){gg(g);return '礼に'+g+'ゴールドをもらった'}return evFight('battle')}},
-  evLeave('合図を見なかったことにした')]}},
- frozen:{a:0,n:'凍った旅人',src:'Wildfrost（凍った旅人）',t:'氷に閉じこめられた旅人が3人。1人だけ助けられる。',o:E=>{if(!E.c)E.c=shuf(BYCOST[2].concat(BYCOST[3])).slice(0,3);return E.c.map(id=>({l:U[id].name+'を助ける',d:'コスト'+U[id].cost+'のクリーチャーを1体',can:()=>freeB()>0,f:()=>{addUnitStar(id,1);return U[id].name+'が仲間になった'}})).concat([evLeave('氷をあとにした')])}},
- crate:{a:0,n:'古い木箱',src:'Darkest Dungeon（珍品）',t:'道ばたに古い木箱が置かれている。',o:()=>{const g=rd(NGf()+.25*6*VV.hp);return[
-  {l:'開ける',d:'+'+g+'ゴールド。4分の1の確率で罠でHPを6失う',f:()=>{gg(g);if(Math.random()<.25)return g+'ゴールドを得た。罠でHPを'+loseHp(6)+'失った';return g+'ゴールドを得た'}},
-  evLeave('箱をそのままにした')]}},
- nloth:{a:0,n:'品定めの商人',src:'StS N\'loth',t:'商人が、持っているレリックと上等な品の交換をもちかける。',o:[
-  {l:'交換する',d:'持っているレリック1つ（ランダム）を手放し、1つ上のレア度のレリックを得る',can:()=>(G.relics||[]).some(k=>!REL[k].on),f:()=>{const l=G.relics.filter(k=>!REL[k].on),k=pick(l),r=REL[k].r;G.relics.splice(G.relics.indexOf(k),1);return '「'+REL[k].n+'」を渡し、'+relGet([r==='c'?'u':'r'])+'を受け取った'}},
-  evLeave('交換を断った')]},
- meet:{a:0,n:'また会った旅人',src:'StS We Meet Again!',t:'前に会った旅人。何かと交換で品を譲ってくれるという。',o:()=>{const p=Math.max(1,rd(relAnyV()-NT()));return[
-  {l:'金を渡す',d:p+'ゴールドでレリック1つ',can:()=>G.gold>=p,f:()=>{G.gold-=p;return relGet()+'を譲ってもらった'}},
-  {l:'仲間を渡す',d:'1体を手放し、レリック1つ',pick:'any',f:uid=>{const nm=unitName(G.units[uid]);removeUnit(uid);return nm+'と別れ、'+relGet()+'を譲ってもらった'}},
-  evLeave('旅人と別れた')]}},
- augm:{a:0,n:'怪しい薬屋',src:'StS Augmenter',t:'怪しげな薬を売る男。効き目は保証しないという。',o:()=>{const m=Math.max(1,rd((starUpV()-NT())/mV()));return[
-  {l:'変身の薬',d:'ランダムな2体を同じコストの別のクリーチャーに変える（★と強化は残る）',can:()=>owned2().length>0,f:()=>{const l=shuf(owned2()).slice(0,2),s=l.map(u=>{const old=unitName(u);u.id=pick(BYCOST[U[u.id].cost].filter(x=>x!==u.id));return old+'→'+unitName(u)});l.forEach(u=>mergeStars(u.id));return s.join('、')}},
-  {l:'強い薬',d:'1体の★を1上げる（★2以下）。代わりに最大HP−'+m,pick:u=>u.star<3,can:()=>owned2().some(u=>u.star<3),f:uid=>{loseMax(m);return unitName(starUp(G.units[uid]))+'になった。最大HPが'+m+'減った'}},
-  evLeave('薬屋をあとにした')]}},
- forgot:{a:0,n:'忘れられた祭壇',src:'StS Forgotten Altar',t:'誰にも祈られなくなった祭壇。血を捧げれば体が丈夫になるという。',o:()=>{const h=rd(G.maxHp*.15),n=Math.max(1,rd((h*VV.hp+NT())/mV()));return[
-  {l:'血を捧げる',d:'HPを'+h+'失い、最大HP+'+n,f:()=>{const l=loseHp(h);mhp(n);return 'HPを'+l+'失い、最大HPが'+n+'増えた'}},
-  evLeave('祭壇をあとにした')]}}
+ spring:{kind:'gift',n:'月の泉',t:'一口だけ飲める。今の傷を治すか、次の戦いに備えるか。',o:b=>[evHeal(b/2),evHeart(b/2)]},
+ camp:{kind:'gift',n:'旅の指南役',t:'旅人が一つだけ技を教えてくれる。',o:b=>[evXp(b/2),training('守りの型','guard',b/2),evHeart(b/2)]},
+ forgeRoad:{kind:'trade',n:'道端の鍛冶屋',t:'持ち込んだ金属を一体の装備に打ち直す。',o:b=>{
+   const price=b/2;
+   return [paid(training('武器を鍛える','attack',b+price),'gold',price),
+     paid(training('鎧を鍛える','guard',b+price),'gold',price),evLeave]}},
+ archive:{kind:'trade',n:'眠らずの書庫',t:'眠る時間を削れば、もう一冊読めそうだ。',o:b=>[
+   paid(evXp(b+b*VV.hp),'hp',b),paid(training('秘伝を読む','all',b+b*VV.hp),'hp',b),evLeave]},
+ opposite:{kind:'build',n:'向かい鏡',t:'同じダイスで向かい合う別々の仲間を二体一緒に鍛えられる。',o:pairedTraining},
+ packNest:{kind:'build',a:1,n:'群れの巣',t:'同種族を二体以上並べた群れの攻撃を鍛える。',o:b=>{
+   const groups=new Map();
+   for(const u of onDice()){const sp=U[u.id].sp;if(!groups.has(sp))groups.set(sp,[]);groups.get(sp).push(u)}
+   return [...Array.from(groups.values()).filter(us=>us.length>=2).map(us=>trainGroup(spLab(U[us[0].id])+'の群れ',us,'attack',b)),evXp(b/2),evHeart(b/2)]}},
+ apprentice:{kind:'build',a:2,n:'弟子の門出',t:'低コストを育て続けるか、次の面を開くか。',o:b=>[
+   training('1・2コストを育成','all',b,u=>U[u.id].cost<=2),evXp(b/2),evHeart(b/2)]},
+ veteran:{kind:'build',a:3,n:'星読みの工房',t:'第二スキルを覚えた仲間に星の力を宿す。',o:b=>[
+   training('★2以上の攻め','attack',b,u=>u.star>=2),training('★2以上の守り','guard',b,u=>u.star>=2),evHeart(b/2)]},
+ crownRoad:{kind:'build',a:4,n:'王座の誓い',t:'最後の主に向けて、誰に力を託すか。',o:b=>[
+   training('4・5コストの切り札','attack',b,u=>U[u.id].cost>=4),training('★3の守護者','guard',b,u=>u.star===3),evHeart(b/2)]},
+ firePact:{kind:'risk',n:'灼熱の誓約',t:'代償は次の章でも戻らない。限界まで攻めるか、引き返すか。',o:b=>{
+   const m=b;
+   return [paid(training('炎の刻印','attack',1.5*b+m*mV()),'maxHp',m),
+     paid(training('灰の刻印','guard',1.5*b+m*mV()),'maxHp',m),evLeave]}},
+ abyss:{kind:'risk',n:'深淵の階段',t:'深く潜るほど、次の戦いに残せる体力は少ない。',o:b=>[
+   paid(training('中層まで降りる','all',b+b*VV.hp),'hp',b),
+   paid(training('底まで降りる','all',1.5*b+2*b*VV.hp),'hp',2*b),evLeave]},
+ lastOath:{kind:'risk',a:4,n:'最後の契約',t:'最後の主を前に、命を削って一つのダイスを鍛える。',o:b=>{
+   const h=3*b;
+   return [...G.dice.map((row,i)=>paid(trainGroup('ダイス'+(i+1),row.filter(Boolean).map(uid=>G.units[uid]),'attack',2*b+h*VV.hp),'hp',h)),evLeave]}},
+ toll:{kind:'loss',n:'崩れかけた橋',t:'橋が崩れる前に渡るには、どれか一つを失う。',o:()=>losses(true)},
+ tribute:{kind:'loss',n:'生贄の神殿',t:'一人を残すか、自分の命を差し出すか。',o:()=>losses(false)}
 };
-const evOpts=()=>{const ev=EVT[G.ev.k];return typeof ev.o==='function'?ev.o(G.ev):ev.o};
-function startEvent(){G.evSeen=G.evSeen||[];const act=G.act||1,pool=Object.keys(EVT).filter(k=>!EVT[k].a||EVT[k].a===act);let c=pool.filter(k=>!G.evSeen.includes(k));if(!c.length){G.evSeen=G.evSeen.filter(k=>!pool.includes(k));c=pool}const k=pick(c);G.evSeen.push(k);G.ev={k,sel:null,res:null};G.phase='event'}
-function evDone(r){if(G.phase!=='event'||!G.ev)return;if(G.ev.keep){G.ev.keep=false;G.ev.msg=r}else G.ev.res=r}
-function evChoose(i){const o=evOpts()[i];if(!o||(o.can&&!o.can()))return;if(o.pick){G.ev.sel=i;return}evDone(o.f())}
-function evUnit(uid){const o=evOpts()[G.ev.sel];if(!o||!G.units[uid])return;G.ev.sel=null;evDone(o.f(uid))}
+function startEvent(){
+  let r=rnd(100);
+  const kind=Object.keys(eventWeights).find(k=>(r-=eventWeights[k])<0);
+  const pool=Object.keys(EVT).filter(k=>EVT[k].kind===kind&&(!EVT[k].a||EVT[k].a===actNow()));
+  G.evSeen=G.evSeen||[];
+  let fresh=pool.filter(k=>!G.evSeen.includes(k));
+  if(!fresh.length){G.evSeen=G.evSeen.filter(k=>!pool.includes(k));fresh=pool}
+  const k=pick(fresh);G.evSeen.push(k);G.ev={k,sel:null,res:null};G.phase='event';
+}
+const evOpts=()=>EVT[G.ev.k].o(eventBudget());
+function evChoose(i){
+  if(G.phase!=='event'||G.ev.res||G.ev.sel!==null)return;
+  const o=evOpts()[i];if(!o||(o.can&&!o.can()))return;
+  if(o.pick)G.ev.sel=i;else G.ev.res=o.f();
+}
+function evUnit(uid){
+  if(G.phase!=='event'||G.ev.res||G.ev.sel===null)return;
+  const o=evOpts()[G.ev.sel],u=G.units[uid];if(!u||!o?.pick||!o.pick(u)||(o.can&&!o.can()))return;
+  G.ev.sel=null;G.ev.res=o.f(uid);
+}
 function restChoose(o){if(o==='heal'){G.rest={res:'HPが'+healHp(G.maxHp*CFG.restHeal)+'回復した'}}else if(o==='up'){G.rest={sel:true}}}
 function restUnit(uid){if(!G.units[uid]||G.units[uid].up)return;G.rest={res:unitName(upUnit(uid))+'を強化した（ステータス×'+CFG.upMul+'）'}}
-/* 召喚の祭壇（12月9日）：今のレベルの出やすさで6面が埋まったダイス3個を同時に振り、表の3体を仲間にする。振り直しは合計3回、1回に1個。ゴールドはかからない */
-function altarStart(){const dice=[0,1,2].map(()=>[0,1,2,3,4,5].map(()=>rollUnitId(G.level)));G.altar={dice,top:dice.map(()=>rnd(6)),rr:3,roll:[0,0,0]};G.phase='altar'}
-function altarRR(i){const A=G.altar;if(!A||A.rr<=0)return;A.rr--;A.top[i]=rnd(6);A.roll[i]++}
-function altarTake(){const A=G.altar,got=[];let gold=0;A.dice.forEach((d,i)=>{const id=d[A.top[i]];if(addUnit(id))got.push(U[id].name);else{gold+=U[id].cost;G.gold+=U[id].cost}});
-  G.altar=null;leaveNode();G.msg='祭壇から仲間になった：'+got.join('・')+(gold?'（ベンチがいっぱいのため'+gold+'ゴールドを受け取りました）':'')}
-function leaveNode(){G.ev=null;G.rest=null;gainXp(CFG.nodeXp+relSum('xp'));G.phase='map'}
+// 先頭は現在レベル、追加分は3コスト以下。残額に入る候補で重みを正規化。
+function altarBundle(total,level){
+  const ids=[];
+  while(total>0){
+    const weights=CFG.odds[level].slice(0,Math.min(total,ids.length?3:5));
+    const sum=weights.reduce((s,x)=>s+x,0);
+    let r=rnd(sum);
+    const cost=sum?weights.findIndex(w=>(r-=w)<0)+1:1;
+    ids.push(pick(BYCOST[cost]));total-=cost;
+  }
+  return ids;
+}
+function altarStart(){
+  const offers=[],seen=new Set();
+  for(let i=0;i<8;i++){
+    let ids,key;
+    for(let tries=0;tries<50;tries++){
+      ids=altarBundle(actIncome(),G.level);key=ids.slice().sort().join(',');
+      if(!seen.has(key))break;
+    }
+    // 同一候補が続いた場合も、先頭と同コストの別の仲間で8組を確保する。
+    if(seen.has(key)){
+      for(const id of BYCOST[U[ids[0]].cost]){
+        ids[0]=id;key=ids.slice().sort().join(',');
+        if(!seen.has(key))break;
+      }
+    }
+    offers.push(ids);seen.add(key);
+  }
+  G.altar={offers};G.phase='altar';
+}
+function altarTake(i){
+  const a=G.altar;
+  if(G.phase!=='altar'||a.pending||!a.offers[i])return;
+  a.pending=a.offers[i].slice();a.got=[];altarCollect();
+}
+function altarCollect(){
+  const a=G.altar;
+  while(a.pending.length){
+    // 先に合成できるものを受け取り、空き枠を増やす。
+    let i=a.pending.findIndex(id=>owned().filter(u=>u.id===id&&u.star===1).length>=needStar(1)-1);
+    if(i<0)i=0;
+    const id=a.pending[i];if(!addUnit(id))return;
+    a.got.push(U[id].name);a.pending.splice(i,1);
+  }
+  G.altar=null;leaveNode();G.msg=a.got.length?'祭壇で迎えた仲間：'+a.got.join('・'):'召喚を見送った';
+}
+function altarRelease(uid){
+  if(G.phase!=='altar'||!G.altar.pending||!G.bench.includes(uid)||!G.units[uid])return;
+  removeUnit(uid);altarCollect();
+}
+function altarSkip(i){
+  if(G.phase!=='altar'||!G.altar.pending?.[i])return;
+  G.altar.pending.splice(i,1);altarCollect();
+}
+function leaveNode(){if(G.phase==='map')return;G.ev=null;G.rest=null;gainXp(CFG.nodeXp+relSum('xp'));G.phase='map'}
 
 /* ================= 画面 ================= */
 let live=null;
@@ -2905,72 +3244,72 @@ const formulaBase={
 const formulaKeys={物攻:'pa',魔攻:'ma',物防:'pd',魔防:'md',減力:'-pa',減魔:'-ma',
   破甲:'-pd',破魔:'-md',障壁:'guard',出血:'bleed',火傷:'burn',毒:'poison',
   刻印:'mark',再生:'regen',マナ:'mana',全員マナ:'all'};
-const formulaRows=`夜吠え 3 出血 P 出血付与 物攻 1
-子狼 3 物攻 P 攻撃強化 出血 1
-影の見習い 3 破甲 P 敵弱体 毒 1
+const formulaRows=`夜吠え 2 出血 P 出血付与 物攻 1
+子狼 4 物攻 P 攻撃強化 出血 1
+影の見習い 5 破甲 P 敵弱体 毒 1
 花びら妖精 3 マナ P マナ供給 再生 1
-火花人形 2 火傷 P 火傷付与 追撃 1
-ぜんまい虫 3 物防 P 防御強化 障壁 1
+火花人形 6 火傷 P 火傷付与 追撃 1
+ぜんまい虫 8 物防 P 防御強化 障壁 1
 子猫 2 魔攻 P 攻撃強化 追撃 1
-鍋かぶり 3 障壁 F 障壁で累計5吸収 追撃 5
+鍋かぶり 6 障壁 F 障壁で累計5吸収 追撃 5
 小鬼の槍 2 破魔 P 敵弱体 刻印 1
-見習い弓手 3 刻印 F 刻印のある相手に別の面が追撃 追撃 5
+見習い弓手 5 刻印 F 刻印のある相手に別の面が追撃 追撃 5
 鍛冶見習い 3 物攻 P 別の面が攻撃強化 同種強化 2
 赤石 3 障壁 P 障壁付与 物防 1
-宝好きの仔竜 3 魔攻 F 2面で累計3回強化 追撃 8
-斥候狼 2 刻印 P 刻印付与 破甲 1
-血杯の従者 3 出血 P 出血付与 回復 1
-金粉妖精 5 全員マナ P 別の面がマナ供給 マナ 2
+宝好きの仔竜 4 魔攻 F 2面で累計3回強化 追撃 8
+斥候狼 5 刻印 P 刻印付与 破甲 1
+血杯の従者 4 出血 P 出血付与 回復 1
+金粉妖精 2 全員マナ P 別の面がマナ供給 マナ 2
 穿孔機 3 破甲 P 物防低下 二連撃 1
-学習機 3 魔攻 P 攻撃強化 逆種強化 1
-黒猫 2 減魔 P 攻撃低下 火傷 1
-がらくた拾い 3 障壁 F 障壁で累計8吸収 障壁 5
-森の守り手 3 再生 F 累計6回復 追撃 5
-符術師 2 魔攻 P 魔攻強化 刻印 1
-黒曜石 3 減力 F 累計3ヒット 追撃 8
-晶洞 3 マナ P 障壁付与 マナ 2
+学習機 2 魔攻 P 攻撃強化 逆種強化 1
+黒猫 4 減魔 P 攻撃低下 火傷 1
+がらくた拾い 8 障壁 F 障壁で累計8吸収 障壁 5
+森の守り手 4 再生 F 累計6回復 追撃 5
+符術師 6 魔攻 P 魔攻強化 刻印 1
+黒曜石 6 減力 F 累計3ヒット 追撃 8
+晶洞 5 マナ P 障壁付与 マナ 2
 鱗の若竜 3 魔防 P 魔防強化 再生 1
 月牙 3 出血 P 出血付与 追撃 1
-黒鎧の衛士 3 物防 P 出血付与 障壁 2
+黒鎧の衛士 2 物防 P 出血付与 障壁 2
 呪紋師 3 毒 P 別の面が有害効果付与 毒 2
-夜詠み 3 破魔 P 魔防低下 マナ 1
-月光の妖精 5 全員マナ P マナ供給 障壁 1
-茨の妖精 3 火傷 F パッシブ累計3回 四連撃 8
-錠前番 3 マナ F 供給で別の面が満タン 再演 5
-鈴猫 2 マナ P 供給で別の面が満タン マナ 1
-小鬼の呪い師 3 破魔 F 有害効果2種が同時に存在 直撃 8
+夜詠み 6 破魔 P 魔防低下 マナ 1
+月光の妖精 4 全員マナ P マナ供給 障壁 1
+茨の妖精 6 火傷 F パッシブ累計3回 四連撃 8
+錠前番 5 マナ F 供給で別の面が満タン 再演 5
+鈴猫 5 マナ P 供給で別の面が満タン マナ 1
+小鬼の呪い師 4 破魔 F 有害効果2種が同時に存在 直撃 8
 骨笛吹き 5 物攻 P 攻撃強化 援撃 1
-風読み 3 減力 P 別の面の追撃 追撃 2
-斧持ち 5 物攻 F 2面が物攻強化 追撃 8
-金鉱掘り 3 魔防 F 2面が防御強化 障壁 8
-水晶塊 5 障壁 P 別の面が障壁付与 障壁 2
+風読み 6 減力 P 別の面の追撃 追撃 2
+斧持ち 4 物攻 F 2面が物攻強化 追撃 8
+金鉱掘り 8 魔防 F 2面が防御強化 障壁 8
+水晶塊 8 障壁 P 別の面が障壁付与 障壁 2
 雷竜 3 魔攻 P 別の面のアクティブ2回ごと 追撃 3
-岩竜 5 物防 P 防御強化 障壁 1
-霜狼 3 減力 P 攻撃低下 両防低下 1
-闇市の商人 5 出血 F 2面が出血付与 吸収 8
+岩竜 2 物防 P 防御強化 障壁 1
+霜狼 8 減力 P 攻撃低下 両防低下 1
+闇市の商人 2 出血 F 2面が出血付与 吸収 8
 星屑の妖精 5 全員マナ P 供給で別の面が満タン 還元 1
 霧の妖精 3 魔防 P 別の面のフィニッシャー 再演 3
-鉄の番兵 5 破甲 F 累計4ヒット 六連撃 8
-山猫 3 刻印 P 刻印を消費した追撃 追撃 3
-化け猫 3 魔攻 P 別の面の通常アクティブ 再演 2
+鉄の番兵 4 破甲 F 累計4ヒット 六連撃 8
+山猫 4 刻印 P 刻印を消費した追撃 追撃 3
+化け猫 6 魔攻 P 別の面の通常アクティブ 再演 2
 小鬼の親分 3 物攻 F 3面で累計5回スキル 連携撃 8
-旅の吟遊詩人 5 全員マナ P 別の面のパッシブ 魔攻 2
-樫の盾 3 再生 P 実回復 障壁 1
-攻城槌 3 刻印 F 2面が刻印付与かつ刻印が残存 破印 8
+旅の吟遊詩人 3 全員マナ P 別の面のパッシブ 魔攻 2
+樫の盾 2 再生 P 実回復 障壁 1
+攻城槌 2 刻印 F 2面が刻印付与かつ刻印が残存 破印 8
 鉄槌の長 5 物攻 P 物攻強化 物防 1
-紅玉の魔 3 火傷 P 火傷付与 出血 1
-鉄鉱の巨人 5 障壁 F 障壁で累計12吸収 追撃 5
+紅玉の魔 4 火傷 P 火傷付与 出血 1
+鉄鉱の巨人 6 障壁 F 障壁で累計12吸収 追撃 5
 機竜 5 魔防 P 防御強化 両攻強化 1
-灰色狼 3 物攻 F 3面がアクティブ発動 三連撃 8
+灰色狼 6 物攻 F 3面がアクティブ発動 三連撃 8
 金のたてがみ 3 魔攻 P 再演または援撃 追撃 3
 双子の姫 5 全員マナ P 供給で別の面が満タン 再演 1
-火の鳥 3 再生 F 累計10回復 双再演 8
-宵闇の女王 5 破魔 P 敵弱体 援撃 1
-花冠の女王 5 全員マナ F 3面で累計6回スキル 三再演 12
+火の鳥 6 再生 F 累計10回復 双再演 8
+宵闇の女王 8 破魔 P 敵弱体 援撃 1
+花冠の女王 4 全員マナ F 3面で累計6回スキル 三再演 12
 大機兵 5 物攻 F 累計5ヒット 合体 12
-小鬼の王 3 火傷 P 別の面がキーワード付与 同種付与 2
-名工の長 3 物防 P 別の面が能力強化 同種強化 2
-金剛の巨像 5 障壁 F 2面が障壁付与かつ残量15以上 盾撃 12`.split('\n').map(line=>{
+小鬼の王 5 火傷 P 別の面がキーワード付与 同種付与 2
+名工の長 2 物防 P 別の面が能力強化 同種強化 2
+金剛の巨像 2 障壁 F 2面が障壁付与かつ残量15以上 盾撃 12`.split('\n').map(line=>{
   const [name,m,active,type,condition,effect,w]=line.split(' ');
   const id=UL.find(([i])=>U[i].name===name)[0];
   const cost=U[id].cost,mana=Number(m),weight=Number(w);
@@ -3237,20 +3576,20 @@ function installShared(){
     const d=U[r.id],create=(...args)=>add(r,'main',d.sp,d.sp2,d.pts,...args);
     switch(r.name){
       case '機竜':
-        add(r,'machine','mech','',[2,0,7,3],5,'物防','火傷付与','障壁','');
-        add(r,'dragon','drake','',[0,7,2,3],5,'火傷','障壁付与','追撃','');break;
+        add(r,'machine','mech','',[2,0,7,3],r.mana,'物防','火傷付与','障壁','');
+        add(r,'dragon','drake','',[0,7,2,3],r.mana,'火傷','障壁付与','追撃','');break;
       case '双子の姫':
-        create(5,'全員マナ','魔防低下','魔攻','');
+        create(r.mana,'全員マナ','魔防低下','魔攻','');
         add(r,'dark','elf','delf',[6,2,4,0],3,'破魔','供給時','追撃','');break;
-      case '灰色狼':create(3,'物攻','3面がアクティブ発動','三連撃','king');break;
-      case '金のたてがみ':create(3,'破甲','物防低下','破魔','twin');break;
-      case '火の鳥':create(4,'火傷','累計10回復','追撃','phoenix');break;
-      case '宵闇の女王':create(5,'破魔','敵弱体3回','召喚','dusk');break;
-      case '花冠の女王':create(5,'全員マナ','累計10マナ供給','三再演','bloom');break;
+      case '灰色狼':create(r.mana,'物攻','3面がアクティブ発動','三連撃','king');break;
+      case '金のたてがみ':create(r.mana,'破甲','物防低下','破魔','twin');break;
+      case '火の鳥':create(r.mana,'火傷','累計10回復','追撃','phoenix');break;
+      case '宵闇の女王':create(r.mana,'破魔','敵弱体3回','召喚','dusk');break;
+      case '花冠の女王':create(r.mana,'全員マナ','累計10マナ供給','三再演','bloom');break;
       case '大機兵':create(20,'合体','合体後4ヒット','六連撃','giant');break;
-      case '小鬼の王':create(5,'金貨','金銭獲得','追撃','gking');break;
-      case '名工の長':create(3,'物防','別の面が能力強化','同種強化','smith');break;
-      case '金剛の巨像':create(5,'両防強化','障壁で累計15吸収','反転','colossus');break;
+      case '小鬼の王':create(r.mana,'金貨','金銭獲得','追撃','gking');break;
+      case '名工の長':create(r.mana,'物防','別の面が能力強化','同種強化','smith');break;
+      case '金剛の巨像':create(r.mana,'両防強化','障壁で累計15吸収','反転','colossus');break;
       default:create(r.mana,r.active,r.condition.replace('パッシブ累計','第二累計')
         .replace('別の面のフィニッシャー','別の面の第二').replace('別の面のパッシブ','別の面の第二'),r.effect,'');
     }
@@ -3742,6 +4081,7 @@ function prepare(a,cash){
 function pool(a){if(a.trio)poolTrioMana(a)}
 function total(a,v){
   v.pa+=a.extraPA||0;v.ma+=a.extraMA||0;
+  if(a.c.magicLoss)v.ma=Math.max(0,v.ma-a.c.magicLoss);
   for(const k of KS)v[k]=Math.max(0,v[k]-(a.debuffSource?.debuff?.[k]||0));
   return v;
 }
@@ -3790,8 +4130,8 @@ return {description,details,dice,mode,slots,valid,init,prepare,pool,total,turn,a
 const $=document.getElementById('app');const SAVE='dice-army-combo-v5';let timer=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stars=n=>n>1?'<span class="star">'+'★'.repeat(n)+'</span>':'';
-function save(){try{const b=G.battle,g=Object.assign({},G,{battle:null,phase:G.phase!=='battle'?G.phase:!b.done?'prep':b.done==='lose'?'over':G.enemy.type==='boss'&&b.done==='win'?'clear':'map'});localStorage.setItem(SAVE,JSON.stringify(g))}catch(e){}}
-function load(){try{const s=localStorage.getItem(SAVE);if(s){const g=JSON.parse(s);if(g&&g.units&&g.map)return g}}catch(e){}return null}
+function save(){try{const b=G.battle,g=Object.assign({},G,{battle:null,phase:G.phase!=='battle'?G.phase:!b.done?'prep':b.done==='lose'?'over':G.enemy.type==='boss'&&b.done==='win'?(actNow()>=CFG.acts?'clear':'bossReward'):G.enemy.type==='elite'&&b.done==='win'?'eliteReward':'map'});localStorage.setItem(SAVE,JSON.stringify(g))}catch(e){}}
+function load(){try{const s=localStorage.getItem(SAVE);if(s){const g=JSON.parse(s);if(g&&g.units&&g.map){restoreNormalKeys(g);return g}}}catch(e){}return null}
 // 仮ドット絵 16x16。'.'=透明。自動で陰影と輪郭を付ける。
 const SPR={
 dragon:{pal:{R:'#e0503f',y:'#f6cf7a',W:'#f08a4a',h:'#f3e6c8',w:'#ffffff',k:'#1a1014',r:'#b93a30',d:'#7a2622',o:'#f0705c'},px:[
@@ -4174,8 +4514,8 @@ function shopBar(){const o=CFG.odds[G.level],need=CFG.xpNeed[G.level],sel=G.unit
     '<div class="tft-cards">'+cards+'</div><div class="tft-act">'+(G.phase==='draft'?'<span class="small dim" style="text-align:center">準備 '+G.draft.round+' / '+CFG.draftRounds+'</span><button class="btn go" data-act="dnext">'+(G.draft.round<CFG.draftRounds?'次のラウンドへ':'マップへ進む')+'</button>':'<button class="btn" data-act="est">勝率を試算</button><button class="btn go" data-act="fight">戦闘開始</button>')+'</div></div></div>'}
 function prepHtml(){const dr=G.phase==='draft',e=G.enemy;let top='',foeBoard='';
   if(dr)top='<div class="panel"><h2>最初の準備　'+G.draft.round+' / '+CFG.draftRounds+'</h2><p class="small dim" style="margin:0">ショップから好きなだけ買って、ボードに置いてください。ラウンドごとに'+CFG.draftGold+'ゴールドが入り、ショップが入れ替わります。ラウンドを終えると1レベル上がり、1面開きます。終わるとマップで相手を選びます。</p></div>';
-  else{const tn={battle:'戦闘',elite:'強敵',boss:'主'}[e.type];
-    top='<div class="panel"><h3>'+tn+'</h3><div class="score"><div class="rowx"><span>自軍</span><div class="hpbar"><i style="width:'+100*G.hp/G.maxHp+'%"></i></div><b>'+G.hp+'</b></div><div class="rowx"><span>'+e.name+'</span><div class="hpbar foe"><i style="width:100%"></i></div><b>'+e.hp+'</b></div></div><div class="small"><b>'+esc(e.name)+'</b>：'+esc(e.concept||'')+'</div>'+(e.rule?'<div class="small" style="color:var(--gold)">特殊ルール：'+esc(e.rule)+'</div>':'')+'<span class="small dim">相手のダイスは'+e.dice.length+'個。「相手の編成」で全部の面を確認できます</span><button class="btn sm'+(G.showFoe?' on':'')+'" data-act="foe" aria-expanded="'+(G.showFoe?'true':'false')+'">'+(G.showFoe?'相手の編成を閉じる':'相手の編成を見る')+'</button></div>';
+  else{const tn={battle:ENC[e.key]?.pool==='weak'?'序盤戦 '+G.map.normalKeys.length+' / '+OPENING_COUNT:'通常戦',elite:'強敵',boss:'主'}[e.type];
+    top='<div class="panel"><h3>'+(e.mystery?'？ から遭遇 ・ ':'')+tn+'　基本収入 '+actIncome()+'G</h3><div class="score"><div class="rowx"><span>自軍</span><div class="hpbar"><i style="width:'+100*G.hp/G.maxHp+'%"></i></div><b>'+G.hp+'</b></div><div class="rowx"><span>'+e.name+'</span><div class="hpbar foe"><i style="width:100%"></i></div><b>'+e.hp+'</b></div></div><div class="small"><b>'+esc(e.name)+'</b>：'+esc(e.concept||'')+'</div>'+(e.rule?'<div class="small" style="color:var(--gold)">特殊ルール：'+esc(e.rule)+'</div>':'')+'<span class="small dim">相手のダイスは'+e.dice.length+'個。「相手の編成」で全部の面を確認できます</span><button class="btn sm'+(G.showFoe?' on':'')+'" data-act="foe" aria-expanded="'+(G.showFoe?'true':'false')+'">'+(G.showFoe?'相手の編成を閉じる':'相手の編成を見る')+'</button></div>';
     if(G.showFoe)foeBoard='<div class="panel"><div class="row"><h2>相手の編成</h2><button class="btn sm" data-act="foe">閉じる</button></div>'+armyBoard(false)+'</div>'}
   const info='<div class="panel info">'+(detailHtml()||'<span class="dim small">ユニットを押すと、ここに詳細が出ます。ドラッグで面やベンチへ動かし、ショップの上で離すと売却です。<br>キー操作：<kbd>D</kbd> リロール　<kbd>F</kbd> 経験値　<kbd>E</kbd> 選択中を売却</span>')+
     '<div class="msg" role="status">'+esc(G.msg||'')+'</div>'+(G.est&&!dr?'<div class="small">300回の模擬戦：勝ち '+G.est.win+'%、負け '+G.est.lose+'%、勝ったときの平均被ダメージ '+G.est.loss+'、平均 '+G.est.throws+' 投</div>':'')+'</div>';
@@ -4222,14 +4562,25 @@ function actorHtml(A,foe){const B=G.battle,roll=B.rolling,k=foe?'e':'p',hp=B.sho
   return h+'</div>'}
 function treasureHtml(){const ks=[G.treasure].concat(G.treasure2?[G.treasure2]:[]),src=G.treasureSrc==='elite'?'強敵の報酬':'宝箱';
   return '<div class="panel"><h2>'+src+'</h2>'+(ks.length>1?'<p>宝の地図：2つから1つ選びます。</p>':'')+'<div class="row" style="align-items:stretch">'+ks.map(k=>{const r=REL[k];return '<div class="aug t0" style="cursor:default;flex:1"><b>レリック：'+r.n+'</b><span class="ak">'+RARN[r.r]+'・'+r.k+'</span><span>'+esc(r.d())+'</span><button class="btn go" data-act="take" data-k="'+k+'">'+(ks.length>1?'これを受け取る':'受け取って進む')+'</button></div>'}).join('')+'</div></div>'}
-function unitPicker(act,filter){const l=owned2().filter(filter);if(!l.length)return '<p class="small dim">選べるクリーチャーがいません。</p>';
-  return '<div class="row" style="flex-wrap:wrap;gap:6px">'+l.map(u=>{const b=baseStats(u),loc=locate(u.uid);return '<button class="btn" data-act="'+act+'" data-u="'+u.uid+'">'+esc(unitName(u))+'<span class="small dim">　'+(loc.die?'ダイス'+(loc.di+1):'ベンチ')+'・物攻'+b.pa+' 魔攻'+b.ma+' 物防'+b.pd+' 魔防'+b.md+'</span></button>'}).join('')+'</div><div class="row"><button class="btn sm" data-act="evback">戻る</button></div>'}
-function altarHtml(){const A=G.altar;if(!A)return '';
-  const tile=(id,top)=>{const d=U[id];return '<div class="gt k'+d.cost+' f-'+d.sp+'" style="position:relative;width:64px;'+(top?'outline:3px solid var(--gold);':'opacity:.55;')+'"><span class="gs">'+sprImg(d.art||d.sp)+'</span><span class="small" style="display:block;font-size:10px;line-height:1.1;text-align:center">'+esc(d.name)+'<br>'+d.cost+'コスト</span></div>'};
-  return '<div class="panel"><h2>召喚の祭壇</h2><p>3個のダイスを振りました。表（金の枠）の3体が仲間になります。振り直しはあと<b>'+A.rr+'</b>回（1回に1個）。</p>'+
-   A.dice.map((d,i)=>'<div class="row" style="gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0"><b style="width:56px">ダイス'+(i+1)+'</b>'+d.map((id,f)=>tile(id,f===A.top[i])).join('')+
-     '<button class="btn sm" data-act="altarrr" data-i="'+i+'"'+(A.rr>0?'':' disabled')+'>振り直す</button></div>').join('')+
-   '<div class="row"><button class="btn go" data-act="altartake">この3体を受け取る</button></div></div>'}
+function unitPicker(act,filter,preview){const l=owned2().filter(filter);if(!l.length)return '<p class="small dim">選べるクリーチャーがいません。</p>';
+  return '<div class="row" style="flex-wrap:wrap;gap:6px">'+l.map(u=>{const b=baseStats(u),loc=locate(u.uid);return '<button class="btn" data-act="'+act+'" data-u="'+u.uid+'">'+esc(preview?preview(u):unitName(u))+'<span class="small dim">　'+(loc.die?'ダイス'+(loc.di+1):'ベンチ')+'・物攻'+b.pa+' 魔攻'+b.ma+' 物防'+b.pd+' 魔防'+b.md+'</span></button>'}).join('')+'</div><div class="row"><button class="btn sm" data-act="evback">戻る</button></div>'}
+function altarHtml(){
+  const a=G.altar;
+  const member=id=>{
+    const d=U[id];
+    return '<span class="summon">'+sprImg(d.art||d.sp)+'<span>'+esc(d.name)+'<small>'+spLab(d)+' ・ '+d.cost+'G</small></span></span>';
+  };
+  let h='<div class="panel"><h2>召喚の祭壇</h2>';
+  if(a.pending){
+    h+='<p>ベンチが満員。ベンチから1体を手放して順に迎えるか、残りの候補を個別に見送れる。どちらも換金なし。</p><h3>受け取り待ち</h3><div class="augs">';
+    h+=a.pending.map((id,i)=>'<button class="aug" data-act="altarskip" data-i="'+i+'">'+member(id)+'<b>この仲間を見送る</b></button>').join('');
+    h+='</div><h3>ベンチ</h3><div class="augs">'+G.bench.filter(Boolean).map(uid=>'<button class="aug" data-act="altarrelease" data-u="'+uid+'"><b>'+esc(unitName(G.units[uid]))+'を手放す</b></button>').join('')+'</div>';
+    return h+'</div>';
+  }
+  h+='<p>Lv.'+G.level+'の出現率で選ばれた8組から1組を仲間にする。各組の合計は<b>'+actIncome()+'G</b>。現金の支給なし。</p><p class="small dim">ベンチ空き '+(CFG.bench-benchCount())+'枠。満員なら受け取り時に残す仲間を選べる。</p><div class="summons">';
+  h+=a.offers.map((ids,i)=>'<button class="aug" data-act="altartake" data-i="'+i+'"><b>第'+(i+1)+'組 ・ '+ids.length+'体</b>'+ids.map(member).join('')+'</button>').join('');
+  return h+'</div></div>';
+}
 function restHtml(){const R=G.rest||{};let h='<div class="panel"><h2>休憩</h2>';
   if(R.res)h+='<p>'+esc(R.res)+'</p><div class="row"><button class="btn go" data-act="leave">進む</button></div>';
   else if(R.sel)h+='<p>強化するクリーチャーを選びます（ステータス×'+CFG.upMul+'、売るまで続き、★を上げても残ります）。</p>'+unitPicker('restu',u=>!u.up);
@@ -4237,7 +4588,7 @@ function restHtml(){const R=G.rest||{};let h='<div class="panel"><h2>休憩</h2>
   return h+'</div>'}
 function eventHtml(){const E=G.ev,ev=EVT[E.k],O=evOpts();let h='<div class="panel"><h2>？ '+ev.n+'</h2><p>'+ev.t+'</p>';
   if(E.res)h+='<p><b>'+esc(E.res)+'</b></p><div class="row"><button class="btn go" data-act="leave">進む</button></div>';
-  else if(E.sel!==null&&E.sel!==undefined){const o=O[E.sel];h+='<p>「'+o.l+'」：クリーチャーを選びます。</p>'+unitPicker('evu',o.pick==='up'?u=>!u.up:typeof o.pick==='function'?o.pick:u=>true)}
+  else if(E.sel!==null&&E.sel!==undefined){const o=O[E.sel];h+='<p>「'+o.l+'」：クリーチャーを選びます。</p>'+unitPicker('evu',o.pick,o.preview)}
   else{if(E.msg)h+='<p><b>'+esc(E.msg)+'</b></p>';h+='<div class="augs">'+O.map((o,i)=>{const ok=!o.can||o.can();return '<button class="aug t0" data-act="evopt" data-i="'+i+'"'+(ok?'':' disabled')+'><b>'+o.l+'</b><span>'+esc(o.d)+'</span>'+(ok?'':'<span class="ak">今は選べない</span>')+'</button>'}).join('')+'</div>'}
   return h+'</div>'}
 function augLine(){const A=G.aug||[],R=G.relics||[];if(!A.length&&!R.length)return '';return '<details class="augline"><summary>'+(A.length?'ボスレリック '+A.map(k=>'<span class="augtag t'+AUG[k].t+'">'+AUG[k].n+'</span>').join(''):'')+(R.length?' レリック '+[...new Set(R)].map(k=>'<span class="augtag t0">'+REL[k].n+(cR(k)>1?'×'+cR(k):'')+'</span>').join(''):'')+'</summary><ul>'+A.map(k=>'<li><b>'+AUG[k].n+'</b>（ボスレリック・'+AUG[k].k+'）：'+esc(AUG[k].d(augOpt(k)))+'</li>').join('')+[...new Set(R)].map(k=>'<li><b>'+REL[k].n+(cR(k)>1?'×'+cR(k):'')+'</b>（レリック・'+RARN[REL[k].r]+'）：'+esc(REL[k].d())+'</li>').join('')+'</ul></details>'}
@@ -4251,12 +4602,15 @@ function augHtml(){const o=G.augOffer;let h='<div class="panel"><h2>'+(o.tier===
     if(a.pick==='face')h+=[0,1,2].map(di=>'<div class="augdie"><b>ダイス'+(di+1)+'</b>'+[0,1,2,3,4,5].map(fi=>{const u=G.dice[di][fi];return btn(di+','+fi,(fi+1)+(u?' '+U[G.units[u].id].name:''))}).join('')+'</div>').join('');
     h+='</div><div class="row"><button class="btn sm" data-act="augback">選び直す</button></div>'}
   return h+'</div><div class="panel"><h2>自軍</h2>'+armyBoard(true,true)+'<h3>ベンチ（'+benchCount()+'/'+CFG.bench+'）</h3>'+benchHtml(true)+'</div>'}
+let lastPhase=null;
 function render(){let h='';
-  if(!G){const s=load();h='<div class="title"><h1>ダイス軍団 テスト版</h1><p>ダイスの面にクリーチャーを置き、出た面だけで戦うオートバトルです。全66体。マナで第一スキルを発動し、★2から条件を満たすと第二スキルが連鎖します。全3章で、章ごとにマップと主があります。相手は章ごとに手作りした敵（仮）で、階とマスの種類で決まります。次の章でHPは全回復します。第1章と第2章の主を倒すと、ボスレリックを3つから1つ選びます（代償つきのものもあります）。宝箱と強敵からは通常のレリック（100個、コモン・アンコモン・レア）が1つ出ます（数値は仮）。戦闘前に相手の全部の面を確認できます。</p><p class="dim small">最初に準備のラウンドが3回あり、ショップから好きなだけ買ってボードに置けます。ダイスは3面で始まり、最初の3回のショップで1面ずつ増えて1ダイス（6面）になります。準備終了時はLv.4。以降も1レベルにつき1面増え、Lv.16で18面開放。経験値は4ゴールドで4、リロールは通常2ゴールドです。</p><div class="row"><button class="btn go" data-act="new">新しく始める</button>'+(s?'<button class="btn" data-act="continue">続きから</button>':'')+'</div></div>'+refHtml();$.innerHTML=h;return}
+  const phase=G?.phase||'title';
+  if(phase!==lastPhase){lastPhase=phase;window.scrollTo(0,0)}
+  if(!G){const s=load();h='<div class="title"><h1>ダイス軍団 テスト版</h1><p>ダイスの面にクリーチャーを置き、出た面だけで戦うオートバトルです。全66体。マナで第一スキルを発動し、★2から条件を満たすと第二スキルが連鎖します。全4章で、章ごとにマップと主があります。相手は章ごとに手作りした敵（仮）で、階とマスの種類で決まります。次の章でHPは全回復します。第1〜3章の主を倒すと、ボスレリックを3つから1つ選びます（代償つきのものもあります）。宝箱と強敵からは通常のレリック（100個、コモン・アンコモン・レア）が1つ出ます（数値は仮）。戦闘前に相手の全部の面を確認できます。</p><p class="dim small">最初に準備のラウンドが3回あり、ショップから好きなだけ買ってボードに置けます。ダイスは3面で始まり、最初の3回のショップで1面ずつ増えて1ダイス（6面）になります。準備終了時はLv.4。以降も1レベルにつき1面増え、Lv.16で18面開放。経験値は4ゴールドで4、リロールは通常2ゴールドです。</p><div class="row"><button class="btn go" data-act="new">新しく始める</button>'+(s?'<button class="btn" data-act="continue">続きから</button>':'')+'</div></div>'+refHtml();$.innerHTML=h;return}
   h=bar()+augLine();
   if(G.phase==='aug')h+=augHtml();
   else if(G.phase==='draft')h+=prepHtml();
-  else if(G.phase==='map')h+='<div class="panel"><div class="row"><h2>進む先を選ぶ</h2><span class="small dim">戦＝戦闘　強＝強敵（勝つとレリック）　宝＝宝箱（レリック）　休＝休憩（回復か強化）　？＝イベント　祭＝召喚の祭壇（ダイス3個で3体）　主＝ボス</span></div>'+(G.bossId?'<div class="small" style="margin:4px 0">第'+(G.act||1)+'章の主：<b>'+ENC[G.bossId].name+'</b>　'+ENC[G.bossId].rule+'</div>':'')+'<div class="msg">'+esc(G.msg||'')+'</div>'+mapHtml()+'</div><div class="panel"><h2>自軍</h2>'+armyBoard(true,true)+'<h3>ベンチ（'+benchCount()+'/'+CFG.bench+'）</h3>'+benchHtml(true)+'</div>';
+  else if(G.phase==='map')h+='<div class="panel"><div class="row"><h2>進む先を選ぶ</h2><span class="small dim">戦＝戦闘　強＝強敵（勝つとレリック）　宝＝宝箱（レリック）　休＝休憩（回復か強化）　主＝ボス</span></div><div class="small">戦闘収入 <b>'+actIncome()+'G</b>　祭＝'+actIncome()+'G分の仲間を8組から選択　？＝イベントか通常戦闘（次は戦闘 '+mysteryChance()+'%）</div><div><span class="small dim">？で戦闘がなければ＋10ポイント。遭遇時と次章で10%に戻る</span></div>'+(G.bossId?'<div class="small" style="margin:4px 0">第'+(G.act||1)+'章の主：<b>'+ENC[G.bossId].name+'</b>　'+ENC[G.bossId].rule+'</div>':'')+'<div class="msg">'+esc(G.msg||'')+'</div>'+mapHtml()+'</div><div class="panel"><h2>自軍</h2>'+armyBoard(true,true)+'<h3>ベンチ（'+benchCount()+'/'+CFG.bench+'）</h3>'+benchHtml(true)+'</div>';
     else if(G.phase==='prep')h+=prepHtml();
   else if(G.phase==='battle')h+=battleHtml();
   else if(G.phase==='treasure')h+=treasureHtml();
@@ -4264,7 +4618,7 @@ function render(){let h='';
   else if(G.phase==='altar')h+=altarHtml();
   else if(G.phase==='event')h+=eventHtml();
   else if(G.phase==='over')h+='<div class="panel"><div class="banner lose">全滅</div><p style="text-align:center">'+(G.pos.r+1)+'階で倒れました。勝った戦闘は'+G.wins+'回です。</p><div class="row" style="justify-content:center"><button class="btn go" data-act="new">もう一度</button></div></div>';
-  else if(G.phase==='clear')h+='<div class="panel"><div class="banner win">踏破</div><p style="text-align:center">第3章の主を倒しました。残りHPは'+G.hp+'です。</p><div class="row" style="justify-content:center"><button class="btn go" data-act="new">もう一度</button></div></div>';
+  else if(G.phase==='clear')h+='<div class="panel"><div class="banner win">踏破</div><p style="text-align:center">第4章の主を倒しました。残りHPは'+G.hp+'です。</p><div class="row" style="justify-content:center"><button class="btn go" data-act="new">もう一度</button></div></div>';
   $.innerHTML=h;fit3d();save()}
 function fit3d(){document.querySelectorAll('.b3wrap').forEach(w=>{const b=w.firstElementChild;if(!b)return;w.style.height='';const r=b.getBoundingClientRect();w.style.height=Math.ceil(r.height+50)+'px'})}
 window.addEventListener('resize',fit3d);
@@ -4316,6 +4670,7 @@ function battleHtml(){const B=G.battle,P=B.P,E=B.E,over=B.done&&!B.busy,anim=!!B
   const rows=A=>mob?Math.ceil(A.dice.length/2):1,fh=mob?BF.campM+Math.max(rows(P),rows(E))*BF.rowM+16:BF.campD+215;
   let h='<div class="bf-arena'+(B.fast?' fast':'')+'"><div class="bf-top"><span class="turn">'+(B.t?B.t+'投目':'最初の投')+(B.t>=CFG.escalateFrom?'・激化中':'')+'</span>'+(P.combo?'<span id="combo-status" class="small">'+(anim?B.comboStart:live.status(P))+'</span>':'')+(B.sealNote?'<span class="small" style="color:var(--gold)">'+esc(B.sealNote)+'</span>':'')+'<span id="bf-phase" class="bf-phase">'+(B.t?'':'「振る」でダイスを投げます')+'</span></div>'+
     '<div class="bf-heads">'+bfHead(P,false,anim)+bfHead(E,true,anim)+'</div>'+
+    (over?'':enemyIntent(E,anim))+
     '<div class="bf-field" id="bf-field" style="height:'+fh+'px"><div class="bf-floor"></div>'+bfHalf(P,'p',anim)+bfHalf(E,'e',anim)+'</div>'+
     '<div class="bf-foot"><div>'+bfSyn(P,anim)+'</div><div>'+bfSyn(E,anim)+'</div></div>';
   if(over){const rw=G.result;h+='<div class="resultbox"><div class="banner '+(B.done==='win'?'win':'lose')+'">'+(B.done==='win'?'勝利':B.done==='lose'?'敗北':'引き分け')+'</div>'+(rw&&B.done!=='lose'?'<div class="small" style="text-align:center">ゴールド+'+rw.gold+'、経験値+'+CFG.nodeXp+(rw.notes.length?'<br>'+rw.notes.join('<br>'):'')+'</div>':'')+'<button class="btn go" data-act="next">'+(B.done==='lose'?'結果を見る':'進む')+'</button></div>'}
@@ -4325,6 +4680,89 @@ function battleHtml(){const B=G.battle,P=B.P,E=B.E,over=B.done&&!B.busy,anim=!!B
     if(B.hist.length>1)h+='<details><summary>これまでの投</summary><div class="log" style="max-height:260px">'+B.hist.slice(0,-1).reverse().map(x=>'<span class="p">'+x.t+'投目</span>'+x.L.filter(l=>/攻撃|毒|吸血|トゲ|✦/.test(l[1])).map(l=>'<span class="'+l[0]+'">'+esc(l[1])+'</span>').join('')).join('')+'</div></details>';
     h+='</div>'}
   return h}
+function eliteIntent(E,d,def,turn,anim,missing){
+  const m=E.mods,s=def.second;
+  if(s.kind==='wake'){
+    const target=wakeTarget(E);
+    if(turn<=m.sleep)return '睡眠中・攻撃なし　'+m.sleep+'投目終了までにHPを'+target+'以下へ';
+    if(turn===m.sleep+1)return (anim?'起床':'次投で起床')+'　'+
+      ((anim?G.battle.pre.e:E.hp)>target?'覚醒の一撃　物攻＋'+s.power:'覚醒の一撃を阻止');
+    return '起床済み';
+  }
+  if(s.kind==='rally')return '横から物攻＋3　援護 '+(d.assists||0)+'回　'+
+    (d.assists>=m.orders?'次の号令で物攻＋'+s.power:'援護'+m.orders+'回で号令に物攻＋'+s.power);
+  if(s.kind==='overheat'){
+    const left=m.period-((turn-1)%m.period);
+    if(anim&&left===1)return '暴走　魔攻＋'+m.burstMA;
+    const heat=d.heat||0,bonus=m.burstMA+heat*s.power;
+    if(left===1){
+      const lit=bonus+def.power+s.power;
+      const forecast=missing<=1?lit:missing<=3?bonus+'〜'+lit:bonus;
+      return '次投で暴走　熱'+heat+'・合計魔攻＋'+forecast;
+    }
+    return '暴走まで'+left+'投　魔攻＋'+m.burstMA+'、熱'+heat+'（1つにつき＋'+s.power+'）';
+  }
+}
+function bossIntent(E,turn,anim){
+  const m=E.mods,d=E.dice[0],lead=U[d.faces[0].id];
+  const s=lead.second,enabled=!!unitAt(E,0,0);
+  const hp=anim?G.battle.pre.e:E.hp,mana=anim?E._m0[0][0]:d.mana[0],left=lead.mc-mana;
+  const when=left<=1?'次投発動':left===2?'次投、表か裏で発動':left===3?'次投、表で発動':'あと'+left;
+  let label='',note='',danger=false;
+  if(m.shieldTurns){
+    const magic=magicShieldAt(m,turn),pos=(turn-1)%m.shieldTurns;
+    label=(anim?'':'次投　')+(magic?'魔法盾':'物理盾')+' '+(pos+1)+'/'+m.shieldTurns;
+    if(turn>1&&!pos){
+      danger=enabled&&(anim?E.casts.some(c=>c.stage==='第二'):(E.shieldHP??E.maxHp)-hp<m.breakHP);
+      note=danger?(anim?'盾の切替':'切替反撃　'+(magic?'魔攻':'物攻')+'＋'+s.power):'切替反撃なし';
+    }else{
+      const goal=Math.max(0,(E.shieldHP??E.maxHp)-m.breakHP);
+      note=hp<=goal?'反撃を阻止':'HPを'+goal+'以下にして反撃阻止';
+    }
+  }else if(m.chargeEvery){
+    const n=m.chargeEvery-(turn-1)%m.chargeEvery;
+    danger=n===1;
+    if(danger){
+      const rage=enabled&&hp*2<=E.maxHp;
+      const extra=enabled&&left<=3?lead.power:0;
+      const base=m.chargePA+(rage?s.power:0);
+      label=(anim?'':'次投　')+(rage?'怒りの突進':'突進');
+      note=anim?'次は反動で両防御0':'合計物攻＋'+(left<=1?base+extra:extra?base+'〜'+(base+extra):base);
+    }else{
+      label='突進まで'+n+'投';
+      note=turn>1&&n===m.chargeEvery?'反動で両防御0':'HP半分以下で突進強化';
+    }
+  }else if(m.seedLimit){
+    const seeds=anim?E.seedsBefore||0:d.seeds||0;
+    danger=enabled&&seeds>=m.seedLimit;
+    label='魔力の種 '+seeds+'/'+m.seedLimit;
+    note=danger?(anim?'種を全消費':'次投　根の一撃　物攻＋'+s.power):'魔攻優勢で＋1、物攻優勢で−1';
+  }
+  const skill=enabled?lead.skill+'　'+mana+'/'+lead.mc+(anim?'':'（'+when+'）'):'スキル面は封印中';
+  return '<div class="boss-tell'+(danger?' danger':'')+'"><b>'+esc(label+'　'+note)+'</b><span id="enemy-intent">'+esc(skill)+'</span></div>';
+}
+function enemyIntent(E,anim){
+  const hints=[];
+  const turn=G.battle.t+(anim?0:1);
+  if(E.mods.shieldTurns||E.mods.chargeEvery||E.mods.seedLimit)return bossIntent(E,turn,anim);
+  if(E.mods?.surviveOnly&&E.mods.thornP)hints.push('倒し切れない攻撃を'+Math.round(E.mods.thornP*100)+'%反射');
+  for(const [i,d] of E.dice.entries())d.faces.forEach((u,f)=>{
+    if(!u||!unitAt(E,i,f))return;
+    const def=U[u.id];
+    if(def.second)hints.push(eliteIntent(E,d,def,turn,anim,def.mc-d.mana[f]));
+    else if(def.jobs.includes('as_pa'))hints.push('旗手が横にいる投は物攻＋3');
+    if(def.jobs.includes('as_md'))hints.push('魔封騎士が横にいる投は魔防＋3');
+    if(!def.action)return;
+    const mana=anim?E._m0[i][f]:d.mana[f],left=def.mc-mana;
+    if(anim){
+      hints.push(def.name+'　'+def.skill);
+      return;
+    }
+    const when=turn<=E.mods.sleep?'起床まで待機':left<=1?'次投発動':left===2?'次投、表か裏で発動':left===3?'次投、表で発動':'あと'+left;
+    hints.push(def.name+' '+mana+'/'+def.mc+'　'+def.skill+'（'+when+'）');
+  });
+  return hints.length?'<div id="enemy-intent" class="small" style="text-align:center;color:var(--gold)">'+esc(hints.join(' ／ '))+'</div>':'';
+}
 function stopAuto(){if(timer){clearInterval(timer);timer=null}if(G&&G.battle){G.battle.auto=false}}
 function clearFx(B){(B.timers||[]).forEach(clearTimeout);B.timers=[];B.busy=false;B.show=null}
 function playFx(B){const P=B.P,E=B.E,ar=$.querySelector('.bf-arena');if(!ar)return;const sp=B.fast?.45:1,fd=ar.querySelector('#bf-field');let t=0;
@@ -4348,6 +4786,11 @@ function playFx(B){const P=B.P,E=B.E,ar=$.querySelector('.bf-arena');if(!ar)retu
   // 3. 満タンのクリーチャーがダイスから飛び出してスキル
   const casts=[];[['p',P],['e',E]].forEach(([k,A])=>{(A.casts||[]).forEach(c=>casts.push([k,c]));A.ents.forEach(e=>{if(e.cast&&e.u&&!(A.casts||[]).some(c=>c.di===e.di&&c.face===e.face))casts.push([k,{di:e.di,face:e.face,name:e.d.name,text:e.d.skill,art:e.d.art||e.d.sp,top:true}])})});
   if(casts.length){at(t,()=>phase('スキル発動'));casts.forEach(([k,c])=>{at(t,()=>{const box=document.getElementById('bfc-'+k+'-'+c.di);if(!box)return;const cb=q('#bf-'+k+'-'+c.di+' .bf-c3');if(cb){cb.classList.remove('pulse');void cb.offsetWidth;cb.classList.add('pulse')}
+      if(c.enemyHp!==undefined){
+        setHp('e',E,c.enemyHp);
+        const intent=q('#enemy-intent');
+        if(intent)intent.textContent='✦ '+c.name+' 発動　'+c.text;
+      }
       if(c.status){
         document.getElementById('combo-status').textContent=c.status;
         setHp('p',P,c.hp[0]);setHp('e',E,c.hp[1]);
@@ -4363,7 +4806,8 @@ function playFx(B){const P=B.P,E=B.E,ar=$.querySelector('.bf-arena');if(!ar)retu
       document.querySelectorAll('#crew-'+k+' .bf-mem').forEach((m,i)=>{if(!m.animate)return;const r=m.getBoundingClientRect(),dx=tr.left+tr.width/2-(r.left+r.width/2),dy=tr.top+tr.height/2-(r.top+r.height/2);
         m.animate([{transform:'none'},{transform:'translate('+dx*.25+'px,'+(dy*.25-26)+'px)',offset:.25},{transform:'translate('+dx*.82+'px,'+dy+'px) scale(1.15)',offset:.5},{transform:'none'}],{duration:760*sp,delay:i*45*sp,easing:'ease-in-out'})})});
     at(t+420,()=>{const sd=half(dk),v=A.view;popN(dk,v.dealt>0?'−'+v.dealt:'防いだ',v.dealt>0?'':'zero');if(sd){sd.classList.remove('hit','guard');void sd.offsetWidth;sd.classList.add(v.dealt>0?'hit':'guard')}
-      setHp(dk,D,hpAfter[dk]);if(A.healed){popN(k,'+'+A.healed,'heal');setHp(k,A,hpAfter[k])}});
+      setHp(dk,D,hpAfter[dk]);if(A.healed){popN(k,'+'+A.healed,'heal');setHp(k,A,hpAfter[k])}
+      if(A.reflected){popN(k,'反射 −'+A.reflected,'tox');setHp(k,A,hpAfter[k])}});
     at(t+1250,()=>{const sd=half(dk);if(sd)sd.classList.remove('guard','hit')});t+=1350};
   if(!P.view&&B.h1)at(t,()=>setHp('e',E,B.h1.e));
   if(P.view&&B.h1)rush(P,E,'p','e',B.h1);
@@ -4387,7 +4831,12 @@ function step(){const B=G&&G.battle;if(!B||B.done||B.busy)return;B.timers=B.time
 function act(a,ds){
   switch(a){
     case'new':stopAuto();newRun();break;
-    case'continue':G=load();break;
+    case'continue':G=load();
+      if(G.phase==='bossReward')offerAug(1,'act');
+      if(G.phase==='eliteReward')openEliteTreasure();
+      if(G.phase==='altar'&&!G.altar?.offers)altarStart();
+      if(G.phase==='event'&&!EVT[G.ev.k]){if(G.ev.res)leaveNode();else startEvent()}
+      break;
     case'restart':if(G.confirmRestart){stopAuto();G=null;try{localStorage.removeItem(SAVE)}catch(e){}}else{G.confirmRestart=true;G.msg='もう一度「最初から」を押すと、このランを捨てます';setTimeout(()=>{if(G)G.confirmRestart=false},4000)}break;
     case'node':if(reachable(+ds.r,+ds.c))enterNode(+ds.r,+ds.c);break;
     case'mode':live.mode(G.sel,ds.mode);break;
@@ -4412,15 +4861,16 @@ function act(a,ds){
     case'augopt':{const o=G.augOffer;if(!o||!o.sel)break;const a=AUG[o.sel];let v=ds.v;if(a.pick==='face')v=v.split(',').map(Number);applyAug(o.sel,v);break}
     case'augback':if(G.augOffer)G.augOffer.sel=null;break;
     case'log':{const B=G.battle;if(B.busy||B.rolling)return;B.showLog=!B.showLog;break}
-    case'next':{const B=G.battle;G.battle=null;if(B.done==='lose')G.phase='over';else if(G.enemy.type==='elite'&&B.done==='win'){G.treasure=G.evRare?relOf(['r']):drawRelic();G.evRare=false;G.treasure2=relOwn().includes('tmap')?drawRelic([G.treasure]):null;G.treasureSrc='elite';G.phase='treasure'}else if(G.enemy.type==='boss'&&B.done==='win'){if((G.act||1)<CFG.acts){G.msg='';offerAug(1,'act')}else G.phase='clear'}else G.phase='map';break}
+    case'next':{const B=G.battle;G.battle=null;if(B.done==='lose')G.phase='over';else if(G.enemy.type==='elite'&&B.done==='win'){openEliteTreasure()}else if(G.enemy.type==='boss'&&B.done==='win'){if((G.act||1)<CFG.acts){G.msg='';offerAug(1,'act')}else G.phase='clear'}else G.phase='map';break}
     case'rest':restChoose(ds.o);break;
-    case'altarrr':altarRR(+ds.i);break;
-    case'altartake':altarTake();break;
+    case'altartake':altarTake(+ds.i);break;
+    case'altarskip':altarSkip(+ds.i);break;
+    case'altarrelease':altarRelease(ds.u);break;
     case'restu':restUnit(ds.u);break;
     case'evopt':evChoose(+ds.i);break;
     case'evu':evUnit(ds.u);break;
     case'evback':if(G.ev)G.ev.sel=null;if(G.rest&&G.rest.sel)G.rest={};break;
-    case'leave':leaveNode();break;
+    case'leave':if(G.ev?.res||G.rest?.res)leaveNode();break;
     case'take':{const k=ds&&ds.k||G.treasure;if(k)giveRel(k);if(G.treasureSrc==='chest')gainXp(CFG.nodeXp+relSum('xp'));G.treasure=undefined;G.treasure2=null;G.phase='map';break}
   }
   render()}
