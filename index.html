@@ -752,7 +752,7 @@ button.gt{cursor:pointer}button.gt:disabled{cursor:default;opacity:1}
 .bf-head.foe{flex-direction:row-reverse}
 .bf-head .hpbar{flex:1;min-width:70px}
 .bf-head .hpn{font-variant-numeric:tabular-nums;font-weight:700}
-.bf-field{position:relative;border-radius:18px;border:4px solid #5a4632;box-shadow:inset 0 0 40px #000a,0 5px 0 #2e2218;overflow:hidden;
+.bf-field{container-type:inline-size;position:relative;border-radius:18px;border:4px solid #5a4632;box-shadow:inset 0 0 40px #000a,0 5px 0 #2e2218;overflow:hidden;
   background:radial-gradient(ellipse at 50% 35%,#36664d 0%,#24493a 55%,#163024 100%)}
 .bf-floor{position:absolute;inset:0;pointer-events:none;background:
   linear-gradient(90deg,#0000 0 49.6%,#ffffff10 49.6% 50.4%,#0000 50.4%),
@@ -825,6 +825,8 @@ button.gt{cursor:pointer}button.gt:disabled{cursor:default;opacity:1}
 .bf-arena.fast .bf-die.rollin .bf-cube,.bf-arena.fast .bf-die.rollin .bf-c3{animation-duration:.5s}
 .bf-tag{font-size:10px;color:var(--mana);text-align:center;line-height:1.2;text-shadow:0 1px 2px #000}
 .bf-tag.sm{color:var(--gold)}
+.bf-tag.flip{position:absolute;top:-25px;z-index:2;padding:2px 5px;color:#ffe6bb;background:#542629;border:1px solid #ffac67;border-radius:5px;font-size:11px;font-weight:700;white-space:nowrap}
+.bf-die:has(.bf-tag.flip) .bf-cube{filter:drop-shadow(0 0 4px #ff934a)}
 /* スキル */
 .bf-cast{position:absolute;left:50%;bottom:70%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;width:170px}
 .bf-pop{display:flex;align-items:center;gap:4px;animation:bfPop .5s cubic-bezier(.2,1.6,.4,1) both;transition:opacity .4s}
@@ -847,7 +849,10 @@ button.gt{cursor:pointer}button.gt:disabled{cursor:default;opacity:1}
 .bf-ctl .endbtn{position:static!important}
 .bf-die .dtip{display:none;left:50%!important;right:auto!important;top:auto!important;bottom:calc(100% + 4px)!important;transform:translateX(-50%)!important;z-index:200}
 .bf-die:hover .dtip,.bf-die:focus-within .dtip{display:block}
-.bf-die:hover,.bf-die:focus-within{z-index:150!important}
+.bf-die:hover,.bf-die:focus-within{z-index:1000!important}
+/* ダイスの座標による重なりや戦場の上端で、面の説明が切れないようにする。 */
+.bf-field .bf-die .dtip{top:calc(8px - var(--die-y))!important;bottom:auto!important;
+  left:calc(50% + clamp(124px - var(--die-x),0px,100cqw - var(--die-x) - 124px))!important}
 @media(max-width:640px){
  .bf-c3 .cf .mn{font-size:8.5px}
  .bf-heads,.bf-foot{gap:6px}.bf-head{gap:4px}.bf-head b{font-size:12px}
@@ -1376,28 +1381,32 @@ function faceMix(enc){const X=ENC[enc],t=FT[X.pool];X.dice=X.dice.map((d,i)=>{co
   let f=t.map(k=>k===null?null:k==='B'?b:k==='X'?fv(b,sp):fz(b,k));
   if(blanks>=3)f=[fz(b,'s'),null,b,null,fv(b,'g'),null];else if(blanks===2)f=[fz(b,'s'),null,b,b,fv(b,'g'),null];
   const rot=(i%3)*2;return f.slice(rot).concat(f.slice(0,rot))})}
-// 第4章は既存の敵面を組み合わせる。序盤3戦は特性を一つに絞る。
+// 旧第4章の準備中セーブが指す派生面を登録。新規の編成と能力は A4 で定義。
 Object.assign(ENC,{
- w4_gate:{act:4,pool:'weak',name:'風の門衛',c:'小さい連撃で守りを崩す',rule:'最初の2回は受けるダメージが半分',mods:{fly:2},dice:[x6('g_bird'),x6('g_exec'),x4('g_eye')]},
- w4_book:{act:4,pool:'weak',name:'火走りの書',c:'早めに攻める',rule:'毎投、攻撃が元の6%ずつ上がる',mods:{ramp:.06},dice:[x6('g_book'),x6('g_fog'),x4('g_book')]},
- w4_seer:{act:4,pool:'weak',name:'鏡の番人',c:'攻撃の手数を増やす',rule:'前の投と同じ面の攻撃は無効',mods:{eye:1},dice:[x6('g_eye'),x6('g_doll'),x4('g_eye')]},
- s4_hunt:{act:4,pool:'strong',name:'冬の狩人',c:'複数の面に火力を分ける',rule:'毎投、最強の出目の攻撃を半減。敵の攻撃は毎投5%ずつ上がる',mods:{freeze:1,ramp:.05},dice:[x6('g_queen'),x6('g_angler'),x6('g_book')]},
- s4_fog:{act:4,pool:'strong',name:'胞子の大樹',c:'毒霧の中で攻め切る',rule:'毎投、弱体1。最初の2回は受けるダメージが半分',mods:{weaken:1,fly:2},dice:[x6('g_fog'),x6('g_mother'),x6('g_bird')]},
- s4_echo:{act:4,pool:'strong',name:'反響の書庫',c:'スキルでも削る',rule:'前の投と同じ面の攻撃は無効。敵の攻撃は毎投8%ずつ上がる',mods:{eye:1,ramp:.08},dice:[x6('g_eye'),x6('g_book'),x6('g_book')]},
- e4_ice:{act:4,pool:'elite',name:'氷獄の看守',c:'一撃に偏らない構成',rule:'最初の4回は受けるダメージが半分。毎投、最強の出目の攻撃を半減',mods:{fly:4,freeze:1},dice:[x6('g_bird'),x6('g_queen'),x6('g_exec')]},
- e4_spiral:{act:4,pool:'elite',name:'螺旋の司書',c:'出目に依存しない連鎖',rule:'奇数投に出目1つを無効化。敵の攻撃は毎投12%ずつ上がる',mods:{hook:1,ramp:.12},dice:[x6('g_doll'),x6('g_book'),x6('g_exec')]},
- b4_dawn:{act:4,pool:'boss',name:'暁の三刃',c:'盾を剥がしてから決める',rule:'最初の5回は受けるダメージが半分。毎投、攻撃が元の15%ずつ上がる',mods:{fly:5,ramp:.15},dice:[x6('g_bird'),x6('g_book'),x6('g_needle')]},
- b4_night:{act:4,pool:'boss',name:'宵の鏡王',c:'攻撃役を分散し、連鎖で補う',rule:'前の投と同じ面の攻撃は無効。毎投、最強の出目の攻撃を半減',mods:{eye:1,freeze:1},dice:[x6('g_eye'),x6('g_queen'),x6('g_heart')]}
+ w4_gate:{act:4,pool:'weak',name:'風の門衛',dice:[x6('g_bird'),x6('g_exec'),x4('g_eye')]},
+ w4_book:{act:4,pool:'weak',name:'火走りの書',dice:[x6('g_book'),x6('g_fog'),x4('g_book')]},
+ w4_seer:{act:4,pool:'weak',name:'鏡の番人',dice:[x6('g_eye'),x6('g_doll'),x4('g_eye')]},
+ s4_hunt:{act:4,pool:'strong',name:'冬の狩人',dice:[x6('g_queen'),x6('g_angler'),x6('g_book')]},
+ s4_fog:{act:4,pool:'strong',name:'胞子の大樹',dice:[x6('g_fog'),x6('g_mother'),x6('g_bird')]},
+ s4_echo:{act:4,pool:'strong',name:'反響の書庫',dice:[x6('g_eye'),x6('g_book'),x6('g_book')]},
+ e4_ice:{act:4,pool:'elite',name:'氷獄の看守',dice:[x6('g_bird'),x6('g_queen'),x6('g_exec')]},
+ e4_spiral:{act:4,pool:'elite',name:'螺旋の司書',dice:[x6('g_doll'),x6('g_book'),x6('g_exec')]},
+ b4_dawn:{act:4,pool:'boss',name:'暁の三刃',dice:[x6('g_bird'),x6('g_book'),x6('g_needle')]},
+ b4_night:{act:4,pool:'boss',name:'宵の鏡王',dice:[x6('g_eye'),x6('g_queen'),x6('g_heart')]}
 });
 for(const k in ENC)faceMix(k);
 // 旧セーブの戦闘準備中の面IDを残すため、旧面を登録した後で新しい遭遇に差し替える。
 // 第1章の序盤3戦は素の12点配分。面の重みと等級で全能力が決まり、強打・階倍率は重ねない。
-function enemyFace(key,name,art,points,grade=1){
+function enemyStats(key,points,grade){
   if(points.length!==4||points.some(x=>!Number.isInteger(x)||x<0)||points.reduce((a,b)=>a+b,0)!==12)
     throw Error('敵面の配分が不正 '+key);
-  const id='opening_'+key+'_'+grade,budget=Math.round(statBudget(grade));
-  const [pa,ma,pd,md]=lrSplit(points.map(x=>budget*x/12),budget);
-  U[id]={id,name:name+['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ'][grade],art,cost:grade,sp:'foe',job:'',jobs:[],
+  const budget=Math.round(statBudget(grade));
+  return lrSplit(points.map(x=>budget*x/12),budget);
+}
+function enemyFace(key,name,art,points,grade=1){
+  const id='opening_'+key+'_'+grade;
+  const [pa,ma,pd,md]=enemyStats(key,points,grade);
+  U[id]={id,name:name+['','Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ'][grade],art,cost:grade,sp:'foe',job:'',jobs:[],
     third:'',pts:points,pa,ma,pd,md,mc:0,kind:'none',skill:'特殊な効果なし'};
   return id;
 }
@@ -1411,27 +1420,30 @@ function enemyFace(key,name,art,points,grade=1){
   const scout=unit('scout','斥候','fang',[6,0,3,3]);
   const spear=unit('spear','槍兵','scale',[8,0,2,2]);
   const mage=unit('mage','魔導士','flame',[0,9,1,2]);
-  const guard=enemyFace('guard','守護者','ore',[1,1,5,5]);
+  const guard=enemyFace('guard','守護者','ore',[1,1,3,7]);
+  // 防御の偏り（12月16日）：敵ごとに物防寄りか魔防寄りに寄せ、序盤・通常・強敵・主の各区分で半々にする。共有面は変えず専用面を足す。
+  const scoutPd=unit('scout_pd','斥候','fang',[6,0,4,2]);
+  const spearPd=unit('spear_pd','槍兵','scale',[8,0,3,1]);
   const opening=(name,c,faces)=>({pool:'weak',fixedStats:true,name,c,dice:[faces]});
   ENC.w_watch=opening('巡回斥候','斥候4面、空き2面。こちらの空き面にも仲間を置いて、攻撃できる投を増やそう。',
-    [scout[0],null,scout[0],scout[0],null,scout[0]]);
+    [scoutPd[0],null,scoutPd[0],scoutPd[0],null,scoutPd[0]]);
   ENC.w_pair=opening('鉄の列','重装兵3面は物防13・魔防2。槍兵2面は物攻14。物防を残しながら魔攻を増やそう。',
     [wall[0],spear[0],wall[0],spear[0],wall[0],null]);
   ENC.w_beast=opening('火花の群れ','魔導士2面は魔攻15。控えに魔防の援護役がいれば、魔防の低い仲間の横に置こう。',
     [mage[0],guard,guard,mage[0],null,guard]);
-  const veil=unit('veil','結界兵','lamp',[3,0,1,8]);
+  const veil=unit('veil','結界兵','lamp',[0,3,1,8]);
   ENC.w_veil=opening('結界兵','結界兵3面は魔防13・物防2。物理攻撃役を入れて結界を突破しよう。',
-    [veil[0],spear[0],veil[0],scout[0],veil[0],null]);
+    [veil[0],mage[0],veil[0],scout[0],veil[0],null]);
 
   // 旧編成は準備中のセーブと遭遇履歴からも参照される。新しい抽選だけから外す。
   for(const key of ['s_shell','s_swarm','s_caster','s_cmd','e_rage','e_golem','e_turret'])ENC[key].retired=true;
   const rage=unit('rage','狂戦士','fang',[10,0,1,1]);
-  const flag=unit('flag','旗手','gold',[6,0,3,3],{jobs:['as_pa'],skill:'横から物攻＋3'});
+  const flag=unit('flag','旗手','gold',[6,0,4,2],{jobs:['as_pa'],skill:'横から物攻＋3'});
   const ward=unit('ward','術衛','ore',[0,4,5,3]);
   const caster=unit('chant','詠唱師','flame',[0,5,4,3],{mc:6,action:'chant',power:14,skill:'この投の魔攻＋14'});
-  const bud=unit('bud','芽吹く獣','fang',[6,0,2,4]);
-  const root=unit('root','再生の核','fungus',[2,0,5,5],{mc:5,action:'restore',power:10,skill:'敵軍のHPを10回復'});
-  const acid=unit('acid','腐食蟲','scale',[4,0,5,3],{mc:4,action:'acid',power:3,skill:'戦闘中、自軍の物防−3（累積）'});
+  const bud=unit('bud','芽吹く獣','fang',[0,6,2,4]);
+  const root=unit('root','再生の核','fungus',[0,2,5,5],{mc:5,action:'restore',power:10,skill:'敵軍のHPを10回復'});
+  const acid=unit('acid','腐食蟲','scale',[4,0,6,2],{mc:4,action:'acid',power:3,skill:'戦闘中、自軍の物防−3（累積）'});
   function normal(key,name,c,faces,reserve,rule='',mods={}){
     const special=faces.map(f=>U[f[0]]).find(d=>d.action);
     if(special)rule+=special.name.slice(0,-1)+'は表＋3・裏＋2・横＋1。マナ'+special.mc+'で'+special.skill+'。';
@@ -1440,20 +1452,20 @@ function enemyFace(key,name,art,points,grade=1){
   normal('s_lance','槍の交代兵','重装兵4面は魔法に弱い。狂戦士2面の大打撃に備えて物防も残そう。',
     [wall,rage,wall,wall,rage,wall],0);
   normal('s_banner','旗持ちの部隊','槍兵3面が旗手の横にいる。物防援護を主力の横に置こう。',
-    [flag,scout,spear,scout,spear,spear],2,'旗手が横にいると表の物攻＋3（6面中4面）。');
+    [flag,scoutPd,spearPd,scoutPd,spearPd,spearPd],2,'旗手が横にいると表の物攻＋3（6面中4面）。');
   normal('s_chant','詠唱部隊','詠唱が完成する前に攻め切るか、魔防を厚くして大魔法に備えよう。',
     [caster,mage,ward,mage,ward,ward],3);
   normal('s_regen','再生する群れ','再生を上回る火力が必要。物攻を集中して早めに倒そう。',
     [root,bud,bud,bud,bud,bud],3);
   normal('s_acid','腐食の群れ','長引くほど物理攻撃が通る。速攻か、攻撃低下や障壁でしのごう。',
-    [acid,scout,spear,scout,spear,scout],3);
-  const knight=unit('knight','魔封騎士','shell',[4,0,2,6],
+    [acid,scoutPd,spearPd,scoutPd,spearPd,scoutPd],3);
+  const knight=unit('knight','魔封騎士','shell',[0,4,2,6],
     {jobs:['as_md'],mc:5,action:'silence',power:8,skill:'この投の自軍の合計魔攻−8'});
-  const blade=unit('blade','封剣士','scale',[7,0,1,4]);
+  const blade=unit('blade','封剣士','scale',[0,7,1,4]);
   normal('s_silence','魔封の騎士','魔防が高く、魔法を封じてくる。物攻役を横から援護しよう。',
     [knight,veil,blade,veil,blade,blade],4,'魔封騎士が横なら表の魔防＋3。');
-  const briar=unit('briar','棘球','thorn',[4,0,4,4]);
-  const vine=unit('vine','茨の精','fungus',[0,6,3,3]);
+  const briar=unit('briar','棘球','thorn',[0,4,3,5]);
+  const vine=unit('vine','茨の精','fungus',[0,6,2,4]);
   normal('s_briar','棘の群れ','攻撃の反射でHPを削られる。継続ダメージや回復を用意しよう。',
     [briar,vine,briar,vine,briar,briar],3,'倒し切れなかった通常攻撃のダメージを18%反射（最低1）。継続ダメージは反射しない。',{thornP:.18,surviveOnly:true});
   const wild=unit('wild','狂乱の主','fang',[6,0,2,4],
@@ -1465,11 +1477,12 @@ function enemyFace(key,name,art,points,grade=1){
   const moon=unit('moon','月の番兵','ghost',[0,8,3,1]);
   normal('s_twilight','双属性の番兵','物理3面と魔法3面。物防と魔防の両方を用意しよう。',
     [sun,moon,moon,sun,sun,moon],0);
-  const thief=unit('thief','盗賊頭','trick',[6,0,2,4],
+  const thief=unit('thief','盗賊頭','trick',[6,0,4,2],
     {mc:6,action:'steal',power:3,skill:'自軍のスキル後、残りマナが最多の1体から最大3吸収'});
-  const rogue=unit('rogue','盗賊','trick',[7,0,2,3]);
+  const rogue=unit('rogue','盗賊','trick',[7,0,3,2]);
+  const bladePd=unit('blade_pd','封剣士','scale',[7,0,3,2]);
   normal('s_thieves','盗賊団','マナが貯まる前に奪われる。低マナのスキルや素の物攻で押し切ろう。',
-    [thief,rogue,scout,rogue,blade,rogue],2);
+    [thief,rogue,scoutPd,rogue,bladePd,rogue],2);
 
   // 第1章の強敵と主。第一はマナ、第二は戦闘の状態で発動する。
   function encounter(pool,key,name,c,faces,reserve,mods,rule){
@@ -1481,8 +1494,8 @@ function enemyFace(key,name,art,points,grade=1){
   const idol=unit('idol','石像の心臓','ore',[7,0,2,3],{
     mc:5,action:'stoneFist',power:10,skill:'石拳で物攻＋10',
     second:{kind:'wake',power:12,text:'起床時にHPが70%を超えていたら、その投の物攻＋12'}});
-  const fist=unit('fist','石の拳','shell',[9,0,1,2]);
-  const armor=unit('armor','石の鎧','ore',[6,0,2,4]);
+  const fist=unit('fist','石の拳','shell',[9,0,2,1]);
+  const armor=unit('armor','石の鎧','ore',[6,0,4,2]);
   elite('e_statue','眠る石像','2投でHPを3割削るか、起床後の大打撃を物防と障壁でしのごう。',
     [idol,armor,fist,armor,fist,armor],3,{sleep:2,wakePct:70},
     '最初の2投は眠り、攻撃せずマナをためる。3投目から行動。');
@@ -1517,22 +1530,807 @@ function enemyFace(key,name,art,points,grade=1){
   const ram=unit('ram','破城の角','dragon',[6,0,3,3],{
     mc:4,action:'gore',power:6,skill:'この投の物攻＋6',
     second:{kind:'fury',power:10,text:'突進の開始時にHPが半分以下なら、さらに物攻＋10'}});
-  const hoof=unit('hoof','鋼の蹄','fang',[7,0,2,3]);
-  const hide=unit('hide','岩の背','shell',[5,0,3,4]);
+  const hoof=unit('hoof','鋼の蹄','fang',[7,0,3,2]);
+  const hide=unit('hide','岩の背','shell',[5,0,5,2]);
   boss('b_ram','破城の角','突進に備えて物防と障壁を厚くし、直後の隙に大きく削ろう。',
     [ram,hide,hoof,hide,hoof,hide],{chargeEvery:3,chargePA:18},
     '3投ごとに突進して物攻＋18。その次の投は物防・魔防が0。');
   const tree=unit('tree','魔喰いの大樹','thorn',[7,0,1,4],{
     mc:5,action:'restore',power:9,skill:'敵軍のHPを9回復',
     second:{kind:'roots',power:22,text:'種が2個そろうと次の投に全消費して物攻＋22'}});
-  const vineArm=unit('vine_arm','枝の鞭','fungus',[8,0,1,3]);
+  const vineArm=unit('vine_arm','枝の鞭','fungus',[0,8,1,3]);
   const spore=unit('spore','魔花','thorn',[0,8,0,4]);
   boss('b_tree','魔喰いの大樹','物攻を上げて種を減らすか、根の一撃をしのぎながら速攻で倒そう。',
     [tree,spore,vineArm,spore,vineArm,spore],{seedLimit:2},
     '自軍の攻撃時に魔攻が物攻を上回ると種＋1。物攻が上なら種−1。同値なら変化なし。');
 }
+// 第2章：ダイスの個数と配役は敵ごとに固定。割り振る等級は遭遇時に決める。
+const A2={hp:{weak:[127,135,141],strong:190,elite:204,boss:232},armor:.2,colossusStep:.05,colossusCap:.3,keepAtk:.5,
+  // 装甲・飛行などは軍団で1回。各ダイスの技は先頭の1面だけが持つ。
+  cost:{armor:5,fly:4,keep:2,thornP:4,swap:5,colossus:4,queen:4,action:3,second:3},
+  legacyS:{weak:36,strong:(48*4+65*2)/6,elite:(48*2+65*4)/6,boss:76}};
+{
+  const unit=(key,name,art,points,extra={})=>[1,2,3,4,5,6].map(grade=>{
+    const id=enemyFace('a2_'+key,name,art,points,grade);Object.assign(U[id],extra);return id});
+  const die=(role,faces,weight=1)=>({role,faces,weight});
+  // 新しい技は対象の1面にだけ割り当てる。技なしの同名面と旧セーブのIDは変更しない。
+  const boost=(mc,stat,power)=>({mc,action:'a2Boost',stat,power,skill:'この投の'+SLAB[stat]+'＋'+power});
+  const charge=(when,stat,power)=>({kind:'charge',when,stat,power,
+    text:(when==='stop'?'装甲で1個以上止める':'飛行で装甲適用後の総攻撃の4割以上を削る')+'と羽＋1（最大2）。第一の投に全消費し1枚につき'+(stat==='pa'?'物攻':'魔攻')+'＋'+power});
+  const spend=(guard,stat,power)=>({kind:'spend',guard,stat,power,
+    text:'第一の投に残った'+(guard==='pd'?'物防':'魔防')+'を全消費し'+(stat==='pa'?'物攻':'魔攻')+'＋'+power});
+  // ダイス番号・第一・第二。第一と同じ投にだけ反応する第二は、独立発動より軽く見積もる。
+  const links={
+    a2_crab:[[0,{mc:5,action:'harden',power:2,skill:'この投の装甲＋2'}]],
+    a2_birds:[[1,{mc:5,action:'headwind',skill:'この投は飛行で最強ダイスの攻撃を6割減らす'}]],
+    a2_cairn:[[0,boost(6,'pd',4)]],
+    a2_wyrm:[[1,boost(5,'pa',4),charge('stop','pa',7)]],
+    a2_mistbird:[[1,boost(4,'ma',3),charge('flight','ma',7)]],
+    a2_tortoise:[[0,boost(4,'pd',6),spend('pd','pa',16)]],
+    a2_crystal:[[0,boost(4,'md',6),spend('md','ma',18)]],
+    a2_falconer:[[1,boost(4,'pa',5),{kind:'dive',stat:'pa',power:10,text:'第一の投に飛行で元の総攻撃の4割以上を削ると物攻＋10'}]],
+    a2_cloud:[[1,boost(5,'ma',4),{kind:'dive',stat:'ma',power:13,text:'第一の投に飛行で元の総攻撃の4割以上を削ると魔攻＋13'}]],
+    a2_triad:[[0,boost(4,'pd',6),spend('pd','pa',16)],[1,boost(5,'md',6),spend('md','ma',16)]],
+    a2_quill:[[0,boost(6,'pd',4),{kind:'barb',stat:'pa',power:5,text:'第一の投に反射でHPを削ると物攻＋5'}]],
+    a2_moss:[[0,null,{kind:'spores',stat:'ma',power:14,text:'回復の投に装甲で1個以上止めると魔攻＋14'}]],
+    a2_rage:[[0,null,spend('md','pa',10)]],
+    e2a_fortress:[[0,null,{kind:'release',threshold:.5,power:12,text:'持ち越しが前投に攻撃を受けた防御の半分以上なら全消費し、消費量＋12を攻撃に加算'}]],
+    b2a_colossus:[[0,{action:'stoke',skill:'物攻＋8、装甲を1段増やす'},{kind:'overload',power:23,reset:true,text:'投の開始時に装甲が上限なら全消費し物攻＋23'}]],
+    b2a_mirage:[[0,{action:'veilHeal',skill:'HP12回復、幻＋1'}]]
+  };
+  // 調整済みの面には別IDを割り当て、遭遇済みの敵はセーブ時の能力・技で再開する。
+  const tunedSkills={
+    a2_quill:()=>({reflectBonus:.08,skill:'この投の物防＋4、反射率＋8ポイント（計18%）'}),
+    a2_triad:di=>({second:di===0?spend('pd','pa',20):spend('md','ma',20)}),
+    e2a_fortress:()=>({skill:'この投の物防・魔防＋9、次の投に向けて装填',
+      second:{kind:'loadedShot',power:12,text:'装填した次の投に持ち越しを全消費し、消費量＋12を攻撃に加算。残り0なら不発'}}),
+    e2a_storm:()=>({second:{kind:'swoop',power:9,text:'飛行で減らした攻撃が自軍の表の攻撃合計の半分以上の投、魔攻＋9'}}),
+    b2a_twinwyrm:()=>({second:{kind:'swapRiposte',power:23,text:'切替前の2投でHPを'+riposteTarget(A2.hp.boss)+'以上（最大HPの20%）削ると反撃を阻止。未達なら切替の投に物攻・魔攻＋23'}})
+  };
+  const tunedPoints={a2_tortoise:[4,0,7,1],a2_crystal:[0,4,1,7]};
+  function tuneFaces(key,formation){
+    const skill=tunedSkills[key],pts=tunedPoints[key];
+    if(!skill&&!pts)return;
+    formation.forEach(({faces},di)=>{
+      // 大亀と水晶は先頭と同種の守りの面だけを変更。噛みつき・光芯は維持。
+      const source=U[faces[0][0]].pts;
+      faces.forEach((grades,f)=>{
+        if(!grades)return;
+        const face=U[grades[0]];
+        if(pts?face.pts.some((n,i)=>n!==source[i]):f!==0||!face.action)return;
+        faces[f]=grades.map(base=>{
+          const id=base+'_v2',def={...U[base],id};
+          // 同じ6面を複製していた旧セーブの技なし面も引けるようにする。
+          plainFace(base);
+          if(pts){
+            def.pts=pts;
+            [def.pa,def.ma,def.pd,def.md]=enemyStats(id,pts,def.cost);
+          }
+          if(skill)Object.assign(def,skill(di));
+          U[id]=def;
+          return id;
+        });
+      });
+    });
+  }
+  function enc2(pool,key,name,c,formation,mods,rule){
+    for(const [di,active,second] of links[key]||[]){
+      const faces=formation[di].faces;
+      faces[0]=faces[0].map(base=>{
+        const id=base+'_'+key+'_'+di,def={...U[base],...active,id};
+        if(second)def.second=second;
+        U[id]=def;
+        return id;
+      });
+    }
+    tuneFaces(key,formation);
+    const cost=A2.cost;
+    const special=['armor','fly','keep','thornP','swap','colossus','queen'].reduce((n,k)=>n+(mods[k]?cost[k]:0),0);
+    let skills=0;
+    formation.forEach((d,di)=>{
+      const lead=U[d.faces[0][0]];
+      if(!lead.action)return;
+      skills+=pool==='weak'?1:cost.action;
+      if(lead.second)skills+=pool==='strong'&&lead.second.kind!=='charge'?1:cost.second;
+      rule+='　'+(formation.length>1?'ダイス'+(di+1)+' ':'')+'第一（マナ'+lead.mc+'）'+lead.skill+'。'+(lead.second?' 第二 '+lead.second.text+'。':'');
+    });
+    ENC[key]={act:2,pool,fixedStats:true,name,c,rule,mods:{a2:1,...mods},formation,
+      reserve:special+skills,hpFix:A2.hp[pool],S:A2.legacyS[pool]};
+  }
+  const ARMOR='装甲：自軍の各ダイスの表の物攻・魔攻から、それぞれ敵の基本戦力の20%を引く（下限0）。';
+  const FLY='飛行：毎投、自軍で表の攻撃（物攻＋魔攻）が最も高いダイス1個の攻撃を半分にする。';
+  // 装甲を持つ敵は毎投の加算を行わず、第二の発動時だけ該当する守りを使う。
+  const KEEP=(n,noAtk,ratio='半分')=>'持ち越す守り：攻撃を受けた物防・魔防の削り残しを次の投へ持ち越す（上限は'+(n>1?n+'投':'1投')+'分の防御）。'+(n>1||noAtk?'':'投の開始時に、持ち越した守りの'+ratio+'を攻撃に足す。');
+  // 序盤3種：第一だけ。HPは戦った順に127・135・141。
+  const shell=unit('shell','甲殻','shell',[3,0,7,2]),pincer=unit('pincer','鋏','scale',[7,0,4,1]);
+  enc2('weak','a2_crab','殻の大蟹','攻撃の弱いダイスは装甲に止められる。火力を少ないダイスに集めよう。',
+    [die('甲殻と鋏',[shell,pincer,shell,shell,pincer,shell])],{armor:A2.armor},ARMOR);
+  const flap=unit('flap','羽ばたき','fang',[6,0,1,5]),beak=unit('beak','嘴','fang',[8,0,1,3]);
+  enc2('weak','a2_birds','風切りの群鳥','一番強いダイスが半分になる。火力を複数のダイスに分けよう。',
+    [die('先導の嘴',[beak,flap,flap,beak,flap,null]),
+      die('後続の翼',[flap,flap,beak,flap,flap,null])],{fly:1},FLY);
+  const wall=unit('stonewall','石壁','ore',[0,2,8,2]),hex=unit('hexstone','呪石','ghost',[0,6,4,2]);
+  enc2('weak','a2_cairn','積み石の番人','弱い面や空き面の投で守りがたまる。どの面でも削れるようにしよう。',
+    [die('石壁と呪石',[wall,hex,wall,hex,wall,hex])],{keep:1,keepAtk:1},KEEP(1,0,'全量'));
+  // 通常戦10種：HP190。
+  const N=(key,name,c,faces,mods,rule)=>enc2('strong',key,name,c,faces,mods,rule);
+  const scaleI=unit('ironscale','鉄鱗','dragon',[4,0,7,1]),wclaw=unit('wingclaw','翼爪','dragon',[8,0,3,1]);
+  N('a2_wyrm','鉄鱗の飛竜','装甲で止まると羽がたまる。小さな攻撃をまとめて翼爪の反撃を防ごう。',[die('鉄鱗・守り',[scaleI,scaleI,scaleI,wclaw,scaleI,scaleI]),
+      die('翼爪・攻め',[wclaw,scaleI,wclaw,wclaw,scaleI,wclaw])],{armor:A2.armor,fly:1},ARMOR+FLY);
+  const mist=unit('mistwing','霧羽','ghost',[0,4,1,7]),lbeak=unit('lightbeak','光嘴','lamp',[0,8,1,3]);
+  N('a2_mistbird','霧殻の妖鳥','飛行で羽をためて光嘴で反撃する。物攻を複数のダイスに分けよう。',[die('霧羽・魔防',[mist,mist,mist,lbeak,mist,mist]),
+      die('光嘴・魔攻',[lbeak,mist,lbeak,lbeak,mist,lbeak])],{armor:A2.armor,fly:1},ARMOR+FLY);
+  const rock=unit('rockshell','岩甲','shell',[3,0,8,1]),bite=unit('bite','噛みつき','fang',[7,0,4,1]);
+  N('a2_tortoise','岩甲の大亀','装甲で止められた投は守りが残る。強いダイスで毎投削ろう。',[die('岩甲と噛みつき',[rock,bite,rock,rock,bite,rock])],{armor:A2.armor,keep:1},ARMOR+KEEP(1,1));
+  const crys=unit('crystal','結晶','lamp',[0,3,1,8]),lcore=unit('lightcore','光芯','lamp',[0,7,1,4]);
+  N('a2_crystal','水晶の殻','魔防の厚い装甲。物攻を集めて守りを残さないようにしよう。',[die('結晶と光芯',[crys,lcore,crys,crys,lcore,crys])],{armor:A2.armor,keep:1},ARMOR+KEEP(1,1));
+  const shieldman=unit('shieldman','盾兵','shell',[2,0,8,2]),hawk=unit('hawk','鷹','fang',[8,0,2,2]);
+  N('a2_falconer','城壁の鷹匠','分けた火力で毎投守りを抜こう。',[die('城壁の守り',[shieldman,shieldman,shieldman,hawk,shieldman,shieldman]),
+      die('鷹の急襲',[hawk,hawk,shieldman,hawk,hawk,shieldman])],{fly:1,keep:1,keepAtk:A2.keepAtk},FLY+KEEP(1));
+  const cloud=unit('cloudwall','雲壁','ghost',[0,2,2,8]),tbird=unit('thunderbird','雷鳥','lamp',[0,8,2,2]);
+  N('a2_cloud','雲の結界師','魔防がたまりやすい。物攻を複数のダイスに分けよう。',[die('雲の守り',[cloud,cloud,cloud,tbird,cloud,cloud]),
+      die('雷鳥の急襲',[tbird,tbird,cloud,tbird,tbird,cloud])],{fly:1,keep:1,keepAtk:A2.keepAtk},FLY+KEEP(1));
+  const sunI=unit('sunidol','陽の像','gold',[6,0,5,1]),moonI=unit('moonidol','月の像','ghost',[0,6,1,5]);
+  enc2('strong','a2_triad','三重の守護像','陽は物防、月は魔防を反撃に使う。片方に絞って守りを抜こう。',
+    [die('陽の像・物理',[sunI,sunI,moonI,sunI,sunI,sunI]),
+      die('月の像・魔法',[moonI,moonI,sunI,moonI,moonI,moonI])],{armor:A2.armor,fly:1,keep:1},ARMOR+FLY+KEEP(1,1));
+  const quill=unit('quill','棘羽','thorn',[6,0,4,2]),needle=unit('needle','針','thorn',[8,0,3,1]);
+  N('a2_quill','棘羽の群れ','棘羽の第一と反射が重なると追撃が来る。継続ダメージで反射を避けよう。',[die('反射の棘羽',[quill,needle,quill,quill,needle,quill])],
+    {fly:1,thornP:.1,surviveOnly:true},FLY+'倒し切れなかった通常攻撃のダメージを10%反射（最低1）。');
+  const moss=unit('moss','苔殻','fungus',[0,4,1,7]),spore=unit('sporeling','胞子','fungus',[0,7,1,4]);
+  const mossCore=unit('mosscore','苔の核','fungus',[0,4,1,7],{mc:5,action:'restore',power:Math.round(A2.hp.strong*.05),skill:'敵軍のHPを'+Math.round(A2.hp.strong*.05)+'回復'});
+  N('a2_moss','苔むす殻','装甲で削りが遅れると回復が追いつく。火力を集めて回復を上回ろう。',[die('苔の核・回復',[mossCore,moss,moss,moss,spore,moss],4),
+      die('胞子・魔攻',[spore,moss,spore,spore,moss,spore],3)],{armor:A2.armor},ARMOR);
+  const fang2=unit('stonefang','石牙','ore',[5,0,2,5]),angry=unit('angrystone','怒り石','ore',[8,0,1,3]);
+  const S10=A2.legacyS.strong,fp=Math.round(S10*.08);
+  const angryCore=unit('angrycore','怒りの核','ore',[8,0,1,3],{mc:4,action:'frenzy',power:fp,skill:'戦闘中、敵の表の物攻＋'+fp+'（累積）'});
+  N('a2_rage','怒れる石の群れ','守りが残ると長引き、長引くほど強くなる。毎投削り切ろう。',[die('怒りの核・強化',[angryCore,fang2,fang2,fang2,angry,fang2])],{keep:1,keepAtk:A2.keepAtk},KEEP(1));
+  // 強敵3種：HP204。第一はマナ、第二は条件。
+  const Se=A2.legacyS.elite,p=x=>Math.round(Se*x);
+  const elite2=(...args)=>enc2('elite',...args);
+  const arm=unit('brawn','剛腕','shell',[8,0,3,1],{mc:5,action:'armorUp',skill:'この投と次の投、装甲を2倍',
+    second:{kind:'crush',power:p(.2),text:'装甲で攻撃を全部止めた自軍のダイスが2個以上の投、物攻＋'+p(.2)}});
+  const steel=unit('steelshell','鋼殻','shell',[3,0,8,1]),arm2=unit('brawn2','剛腕','shell',[8,0,3,1]);
+  elite2('e2a_guardian','鋼殻の守護獣','弱いダイスが止められると反撃が来る。火力を集め、守りの面で耐えよう。',
+    [die('剛腕・反撃',[arm,steel,arm2,steel,arm2,arm2]),
+      die('鋼殻・物防',[steel,steel,steel,arm2,steel,steel])],{armor:A2.armor},ARMOR);
+  const tclaw=unit('thunderclaw','雷爪','lamp',[0,8,1,3],{mc:4,action:'gust',skill:'この投は飛行で半分にするダイスを2個にする',
+    second:{kind:'swoop',power:p(.2),text:'飛行で減らした攻撃が自軍の表の攻撃合計の半分以上の投、魔攻＋'+p(.2)}});
+  const swing=unit('stormwing','嵐羽','ghost',[0,5,1,6]),tclaw2=unit('thunderclaw2','雷爪','lamp',[0,8,1,3]);
+  elite2('e2a_storm','嵐の鳥王','1つのダイスに頼ると大きく削られる。火力を3つのダイスに分けよう。',
+    [die('雷爪・急降下',[tclaw,swing,tclaw2,swing,tclaw2,tclaw2]),
+      die('嵐羽・魔防',[swing,swing,swing,tclaw2,swing,swing])],{fly:1},FLY);
+  const turret=unit('turret','砲台','flame',[4,4,2,2],{mc:5,action:'bulwark',power:p(.15),skill:'この投の物防・魔防＋'+p(.15),
+    second:{kind:'release',text:'持ち越した守りが前の投に攻撃を受けた防御の1投分以上なら、守りを全部攻撃に変える（守りは0に戻る）'}});
+  const rampart=unit('rampart','城壁','ore',[1,1,5,5]),turret2=unit('turret2','砲台','flame',[4,4,2,2]);
+  const bolt=unit('bolt','破城弾','flame',[9,0,2,1]);
+  elite2('e2a_fortress','積層の城塞','装填した投に守りを削り切ると次の砲撃を阻止できる。',
+    [die('砲台・放出',[turret,bolt,turret2,bolt,turret2,bolt],3),
+      die('城壁・蓄積',[rampart,rampart,turret2,rampart,rampart,rampart],2)],{keep:2,keepAtk:.5,initialMana:2},'砲台はマナ2/5で開始。'+KEEP(2)+'砲撃のない投は持ち越した守りの半分を攻撃に足す。');
+  // 主3種：HP232。
+  const Sb=A2.legacyS.boss,q=x=>Math.round(Sb*x);
+  const boss2=(...args)=>enc2('boss',...args);
+  const head=unit('wyrmhead','竜頭','dragon',[5,5,1,1],{mc:4,action:'empower',skill:'今の形を強める（装甲なら1.5倍、飛行なら2番目に強いダイスも攻撃3割減）',
+    second:{kind:'swapRiposte',power:q(.25),text:'切替のとき、直前2投のHP減少が最大HPの20%未満なら物攻・魔攻＋'+q(.25)}});
+  const bscale=unit('bossscale','鉄鱗','dragon',[4,0,6,2]),bwing=unit('stormwing2','嵐翼','ghost',[0,4,2,6]);
+  const head2=unit('wyrmhead2','嵐の竜頭','dragon',[2,8,1,1]);
+  boss2('b2a_twinwyrm','双頭の嵐竜','装甲の投は火力を集め、飛行の投は分ける。両方に対応できる軍団で削ろう。',
+    [die('鉄鱗の頭・物理',[head,bscale,bscale,bscale,bscale,bscale]),
+      die('嵐翼の頭・魔法',[bwing,bwing,head2,bwing,bwing,bwing])],{swap:2},'2投ごとに装甲と飛行を入れ替える（1・2投目は装甲）。');
+  const furnace=unit('colossuscore','炉心','flame',[6,0,4,2],{mc:5,action:'boost',power:q(.1),skill:'この投の物攻＋'+q(.1),
+    second:{kind:'overload',power:q(.3),text:'装甲が上限の投、物攻＋'+q(.3)}});
+  const sfist=unit('steelfist','鋼拳','shell',[9,0,2,1]),iwall=unit('ironwall','鉄壁','shell',[3,0,8,1]);
+  boss2('b2a_colossus','鉄の巨像','物攻が魔攻を上回るほど装甲が厚くなる。魔攻も混ぜて装甲を削ろう。',
+    [die('炉心・鋼拳・鉄壁',[furnace,iwall,sfist,iwall,sfist,iwall])],{colossus:1},'装甲は0から。物攻が魔攻を上回ると装甲が基本戦力の5%増え（上限30%）、魔攻が上回ると同じだけ下がる。');
+  const queen=unit('miragequeen','蜃気楼の女王','ghost',[0,6,2,4],{mc:5,action:'restore',power:Math.round(A2.hp.boss*.05),skill:'敵軍のHPを'+Math.round(A2.hp.boss*.05)+'回復',
+    second:{kind:'mirage',power:q(.35),text:'投の開始時に幻が3なら全部使って魔攻＋'+q(.35)}});
+  const ifeather=unit('illusionfeather','幻の羽','lamp',[0,9,1,2]),fwall=unit('fogwall','霧の壁','ghost',[0,3,1,8]);
+  boss2('b2a_mirage','蜃気楼の女王','魔攻優勢と女王の回復で幻が増え、飛行が強まる。物攻も混ぜて幻を消そう。',
+    [die('女王・回復',[queen,fwall,ifeather,fwall,ifeather,fwall],3),
+      die('幻影・魔攻',[ifeather,ifeather,fwall,ifeather,fwall,ifeather],2)],{queen:3},'自軍の攻撃時、魔攻が物攻を上回ると幻＋1、物攻が上回ると−1（0〜3）。幻1以上で飛行、2以上で半分にするダイスが2個。');
+  for(const k in ENC)if((ENC[k].act===2)&&!ENC[k].mods?.a2)ENC[k].retired=true;
+}
+// 第3章。役割ごとに面を組み、技は最初のダイスの先頭1面にだけ付ける。
+// 第4章。飛行は合算した通常攻撃に対する回数制。第2章のダイス別飛行とは別に扱う。
+const A4={
+  bonus:{weak:5,strong:12,elite:21,boss:16},
+  cost:{fly:5,eye:4,freeze:5,ramp:5,weaken:5,hook:6},
+  eliteMark:{e4_ice:'氷',e4_spiral:'螺'}
+};
+{
+  const unit=(key,name,art,points)=>Array.from({length:6},(_,i)=>enemyFace('a4_'+key,name,art,points,i+1));
+  const blade=unit('blade','朝焼けの剣','fang',[10,0,1,1]),
+    spear=unit('spear','風槍','fang',[8,0,3,1]),
+    guard=unit('guard','門の盾','shell',[4,0,6,2]),
+    fire=unit('fire','火走り','flame',[0,10,1,1]),
+    frost=unit('frost','霜の射手','ghost',[0,8,1,3]),
+    lens=unit('lens','鏡片','lamp',[0,4,2,6]),
+    ice=unit('ice','氷の壁','shell',[3,0,8,1]),
+    tome=unit('tome','封印の書','lamp',[0,4,1,7]),
+    root=unit('root','大樹の根','thorn',[6,0,1,5]),
+    thorn=unit('thorn','棘枝','thorn',[9,0,1,2]),
+    mist=unit('mist','霧の胞子','ghost',[0,7,4,1]),
+    wing=unit('wing','風切羽','wing',[7,0,2,3]),
+    bell=unit('bell','暁の鐘','lamp',[0,6,4,2]);
+  const die=(role,a,b,weight=1)=>({role,weight,faces:[a,b,a,a,b,a]});
+  const kit=(mc,stat,power,kind,attack,value,when)=>({
+    action:'a2Boost',mc,stat,power,skill:'この投の'+SLAB[stat]+'＋'+power,
+    second:{kind,stat:attack,power:value,text:'第一と同じ投に'+when+'なら反撃時の'+SLAB[attack]+'＋'+value}
+  });
+  function add(key,c,formation,mods,skill){
+    // 旧IDは準備中セーブ用に残し、遭遇名と抽選順を引き継ぐ。
+    const {name,pool}=ENC[key],rules=[];
+    if(mods.fly)rules.push('飛行：防御を抜けた通常攻撃を'+mods.fly+'回半減（合算後、1投1回まで）');
+    if(mods.weaken)rules.push('毎投、弱体1で攻撃を25%低下');
+    if(mods.hook)rules.push(mods.hookFrom+'投目以降の奇数投に表の1体を空振りにする');
+    if(mods.freeze)rules.push('毎投、表で攻撃最大の1体を半減');
+    if(mods.eye)rules.push('前投と同じダイスの同じ面は攻撃無効');
+    if(mods.ramp)rules.push('1投目から毎投、攻撃補正＋'+Math.round(mods.ramp*100)+'%');
+    if(skill){
+      formation[0].faces[0]=formation[0].faces[0].map(base=>{
+        const id=base+'_'+key;U[id]={...U[base],...skill,id};return id;
+      });
+      rules.push('第一（マナ'+skill.mc+'）'+skill.skill,'第二：'+skill.second.text);
+    }else{
+      formation.forEach(d=>d.faces[1]=null);formation[2].faces[5]=null;
+    }
+    const reserve=Object.keys(mods).reduce((sum,k)=>sum+(A4.cost[k]||0),0)+(skill?3+(pool==='strong'?2:3):0);
+    ENC[key]={act:4,name,pool,c,formation,mods:{a4:1,...mods},rule:rules.join('。')+'。',reserve,fixedStats:true};
+  }
+  add('w4_gate','防御を2投続けて抜いて飛行を解除しよう。',
+    [die('飛行',wing,spear),die('守り',guard,wing),die('追い風',frost,lens)],{fly:2});
+  add('w4_book','攻撃が上がる前に速攻で倒そう。',
+    [die('火走り',fire,lens),die('守り',guard,spear),die('燃える頁',lens,fire)],{ramp:.06});
+  add('w4_seer','同じ面が続いても攻撃できるよう、別の攻撃役を置こう。',
+    [die('鏡',lens,frost),die('物理攻撃',spear,blade),die('守り',guard,blade)],{eye:1});
+  add('s4_hunt','一撃に頼らず別のダイスにも攻撃役を。物防の薄いところを突こう。',
+    [die('狩りの構え',tome,frost),die('氷弓',fire,frost),die('追撃',spear,root)],
+    {freeze:1,ramp:.05},kit(3,'md',10,'chill','ma',16,'凍結で攻撃が30以上減った'));
+  add('s4_fog','魔攻で根を貫き、胞子の追撃を止めよう。',
+    [die('根の守り',ice,guard),die('棘の追撃',blade,thorn,1.2),die('弱体の胞子',mist,thorn)],
+    {weaken:1,fly:2},kit(3,'pd',12,'sporeHit','pa',14,'弱体中の自軍の通常ダメージが50未満'));
+  add('s4_echo','前投と同じ面が出ても、別の面の技で攻めよう。',
+    [die('反響',tome,lens),die('詠唱',fire,frost,1.2),die('護衛',root,spear)],
+    {eye:1,ramp:.08},kit(3,'md',12,'echoHit','ma',22,'連続面を無効にした'));
+  add('e4_ice','主力を分け、半減されても通常攻撃を通そう。',
+    [die('氷壁',guard,ice),die('凍結',frost,mist),die('獄卒',blade,thorn,1.4)],
+    {fly:4,freeze:1},kit(4,'pd',14,'iceHit','pa',32,'飛行で半減後の通常ダメージが40未満'));
+  add('e4_spiral','3投目までに速攻か、1面が消えても続く連鎖を用意しよう。',
+    [die('禁書',tome,lens),die('空振り',spear,wing),die('詠唱',fire,bell)],
+    {hook:1,hookFrom:3,ramp:.09},kit(4,'md',12,'pageHit','ma',18,'空振りが発生した'));
+  add('b4_dawn','物防でしのぎ、3回の半減を抜けてから大きく削ろう。',
+    [die('飛行の構え',wing,guard),die('朝の剣',blade,spear),die('暁の鐘',bell,guard)],
+    {fly:3,ramp:.15},kit(3,'pd',12,'sunHit','pa',24,'飛行を解除できず通常ダメージが60未満'));
+  add('b4_night','複数の攻撃役と、出目が止まっても続く技を用意しよう。',
+    [die('連続面無効',lens,frost),die('凍結',fire,frost,1.3),die('夜衛',mist,root)],
+    {eye:1,freeze:1},kit(3,'md',14,'moonHit','ma',24,'凍結した面が無効にならず別の面を無効にした'));
+}
+// 第一を使った投に限り、自軍が倒し切れなかった場合の反撃を判定。
+function a4Counter(B){
+  const {E,P}=B,host=E.ents.find(e=>e.di===0&&e.u);
+  if(!host||!E.casts.some(c=>c.stage==='第一'))return;
+  const def=U[E.dice[0].faces[0].id],s=def.second,hit=P.view.dealt;
+  const ready={
+    chill:E.c.frozen>=30,sporeHit:P.st.weak>0&&hit<50,echoHit:E.c.repeat,
+    iceHit:E.c.halved&&hit<40,pageHit:E.c.miss,
+    sunHit:E.fly>0&&hit<60,moonHit:E.c.frozen>0&&E.c.repeat&&!E.c.same
+  };
+  if(!ready[s.kind])return;
+  host.flat[s.stat]+=s.power;
+  enemyCast(E,0,0,def,SLAB[s.stat]+'＋'+s.power,'第二');
+}
+
+const A3={
+  hp:{weak:[189,201,210],strong:256,elite:270,boss:307},
+  bonus:{weak:2,strong:10,elite:12,boss:20},
+  cost:{curse:4,sideSeal:4,lowStar:3,hunt:3,bigGame:5,armor:5,thornP:4,backSteal:4,shuffle:4,needleMark:5,mirror:5},
+  curse:.05,hunt:.04,lowStar:.5,bigGame:.5,mirror:.08,needle:.015
+};
+{
+  const unit=(key,name,art,points)=>Array.from({length:8},(_,i)=>{
+    const id=enemyFace('a3_'+key,name,art,points,i+1);
+    if(i!==6||!['judge','eater','shade','witch3','needle3','mirrorking'].includes(key))return id;
+    U[id+'_plain']={...U[id],id:id+'_plain'};return id+'_plain';
+  });
+  const die=(role,a,b,n=4,weight=1)=>({role,weight,faces:[a,b,a,a,b,a].map((x,i)=>i===3&&n===3?b:i===1&&n===5?a:x)});
+  const extra=(kind,power,text)=>({kind,power,text});
+  const skill=(mc,action,text,second)=>({mc,action,skill:text,second});
+  function add(pool,key,name,c,formation,mods,rule,kit){
+    const lead=formation[0].faces[0];
+    formation[0].faces[0]=lead.map(base=>{
+      const id=base+'_'+key;
+      U[id]={...U[base],...kit,id};return id;
+    });
+    const reserve=Object.keys(mods).reduce((v,k)=>v+(A3.cost[k]||0),0)
+      +(pool==='weak'?1:3)+(kit.second?(pool==='strong'?2:3):0);
+    rule+='　第一（マナ'+kit.mc+'）'+kit.skill+'。'+(kit.second?' 第二 '+kit.second.text+'。':'');
+    ENC[key]={act:3,pool,name,c,formation,mods:{a2:1,a3:2,...mods},rule,reserve,hpFix:A3.hp[pool],fixedStats:true};
+  }
+  const C='呪い：各投、最初の味方スキルに応じて敵の対抗能力が基本戦力の5%上がる（戦闘中）。',
+    S='横封じ：横の面の援護が止まる。',L='格下除け：★1の物攻・魔攻が半減。',
+    H='同族狩り：表で種族効果が出た投に両防御が基本戦力の4%上がる（毎投1回、戦闘中）。',
+    B='大物狙い：表の★2以上で最高の★の1体（同じなら攻撃最大）から攻撃の半分を奪って加算。',
+    curse={curse:A3.curse},side={sideSeal:1},low={lowStar:A3.lowStar},hunt={hunt:A3.hunt},big={bigGame:A3.bigGame};
+  const weak=(...a)=>add('weak',...a),normal=(...a)=>add('strong',...a),elite=(...a)=>add('elite',...a),boss=(...a)=>add('boss',...a);
+
+  // 序盤は一つの仕組みを第一で強調する。
+  const lantern=unit('lantern','灯籠','lamp',[0,7,4,1]),fire=unit('cursefire','呪火','flame',[0,8,2,2]);
+  weak('a3_lantern','呪詛の灯籠','先に発動する技を分散し、呪いで上がりにくい属性で攻めよう。',
+    [die('呪いの灯',lantern,fire)],curse,C,skill(4,'curseLight','この投に呪いが反応すると魔攻＋5'));
+  const vine=unit('vine','蔓','thorn',[5,0,1,6]),thorn=unit('thornvine','棘蔓','thorn',[8,0,1,3]);
+  weak('a3_vine','絡み蔓','横の援護に頼らず、表に出たときに強い面を増やそう。',
+    [die('蔓の拘束',vine,thorn)],side,S,skill(4,'vineGuard','この投に援護を封じたら魔防＋6'));
+  const gate=unit('gatekeeper','門番','ore',[4,0,7,1]),spear=unit('spear3','槍','fang',[8,0,3,1]);
+  weak('a3_gate','見定めの門番','★2以上の面を増やそう。',
+    [die('関所',gate,spear)],low,L,skill(4,'gateHit','表に★1がいれば物攻＋6'));
+
+  // 通常は構えと条件を同じ投で判定。第1ダイスが構え、第2ダイスが火力を担う。
+  const guard=(stat,n,kind,atk,value,when,mc=4)=>({
+    mc,action:'a3Guard',stat,power:n,skill:'この投の'+SLAB[stat]+'＋'+n,
+    second:{kind,stat:atk,power:value,text:'第一と同じ投に'+when+'なら'+SLAB[atk]+'＋'+value}
+  });
+  const armor=unit('armor3','鎧','shell',[4,0,7,1]),blade=unit('blade3','刃','fang',[8,0,3,1]),
+    prayer=unit('prayer','祈り','ghost',[0,4,1,7]),word=unit('curseword','呪言','ghost',[0,8,1,3]);
+  for(const [key,name,a,b,def,atk,tip] of [
+    ['a3_samurai','呪いの鎧武者',armor,blade,'pd','pa','魔攻で魔防の薄さを突こう。'],
+    ['a3_miko','呪いの巫女',prayer,word,'md','ma','物攻で物防の薄さを突こう。']
+  ])normal(key,name,tip+'同じ能力を続けて狙う技に注意。',[die('呪いの構え',a,b,5),die('追撃',b,a)],
+    {...curse,...side},C+S,guard(def,8,'repeatCurse',atk,12,'同じ対抗能力に反応する技が2回以上'));
+  const shield=unit('trialshield','盾','shell',[3,0,8,1]),thrust=unit('thrust','突き','fang',[8,0,2,2]),
+    tome=unit('tome','書','lamp',[0,3,1,8]),bolt=unit('bolt','雷','lamp',[0,8,2,2]);
+  for(const [key,name,a,b,def,atk] of [
+    ['a3_knight','試しの騎士',shield,thrust,'pd','pa'],['a3_sage','試しの賢者',tome,bolt,'md','ma']
+  ])normal(key,name,'★1を減らすと技を使っても追撃を抑えられる。',[die('試練の盾',a,b),die('追撃',b,a,3)],
+    {...curse,...low},C+L,guard(def,8,'cursedStar',atk,13,'呪いが反応し、表に★1がいる'));
+  const fence=unit('fence','柵','ore',[2,0,8,2]),chain=unit('chain3','鎖','ore',[7,0,4,1]),
+    fog=unit('fog3','霧','ghost',[0,2,2,8]),thread=unit('thread','糸','ghost',[0,7,1,4]);
+  for(const [key,name,a,b,def,atk] of [
+    ['a3_warden','縛りの番兵',fence,chain,'pd','pa'],['a3_bindwitch','縛りの魔女',fog,thread,'md','ma']
+  ])normal(key,name,'★を上げるか、援護が少ないダイスに攻撃役を置こう。',[die('拘束',a,b),die('締め付け',b,a,5)],
+    {...side,...low},S+L,guard(def,6,'boundStar',atk,14,'表に★1がいて援護も封じた',3));
+  const sun=unit('sun3','陽','gold',[6,0,5,1]),moon=unit('moon3','月','ghost',[0,6,1,5]);
+  normal('a3_triad','裁きの三柱','★2以上の面で攻め、三つの条件が揃うのを防ごう。',
+    [die('陽の呪い',sun,moon),die('月の拘束',moon,sun),die('裁き',sun,moon,3)],
+    {...curse,...side,...low},C+S+L,guard('pd',6,'tripleTrial','ma',16,'呪い・援護封じ・表の★1が揃う'));
+  const root=unit('vineroot','蔓根','thorn',[5,0,2,5]),fang=unit('fang3','牙','fang',[8,0,1,3]);
+  normal('a3_hunter','群れ狩りの蔓','種族は発動する。複数のダイスで同時に揃うと反撃される。',
+    [die('蔓根',root,fang),die('狩り',fang,root)],{...hunt,...side},H+S,
+    guard('md',7,'pack','pa',12,'表で種族効果が2件以上'));
+  const shell=unit('carapace','甲','shell',[3,0,8,1]),horn=unit('horn','角','fang',[8,0,3,1]);
+  normal('a3_beetle','大物喰らいの甲虫','一体に頼らず、装甲を抜ける攻撃役を複数用意しよう。',
+    [die('装甲',shell,horn),die('角',horn,shell)],{...big,armor:.2},B+'各ダイスの表の物攻・魔攻からそれぞれ基本戦力の20%を引く。',
+    guard('pd',7,'stolen','pa',12,'奪った攻撃が合計15以上'));
+  const briar=unit('thornshell','茨殻','thorn',[0,4,6,2]),spike=unit('cursethorn','呪棘','thorn',[0,8,3,1]);
+  normal('a3_briar','呪い返しの茨','攻撃を集中し、反射される前に倒し切ろう。',
+    [die('反射',briar,spike),die('呪棘',spike,briar,3)],{...curse,thornP:.08,surviveOnly:true},
+    C+'倒し切れなかった通常攻撃の8%を反射（最低1）。',
+    {mc:4,action:'a2Boost',stat:'pd',power:5,reflectBonus:.07,skill:'物防＋5、反射率をこの投だけ15%にする',
+      second:{kind:'curseThorn',stat:'ma',power:10,text:'第一の投に呪いが反応すると魔攻＋10'}});
+
+  const judge=unit('judge','審判','gold',[6,0,5,1]),balance=unit('balance','天秤','ore',[3,0,8,1]),sword=unit('jsword','剣','fang',[8,0,3,1]);
+  elite('e3a_judge','格付けの審判','★2を複数の攻撃役に分散しよう。',
+    [die('審判',judge,balance,3),die('剣',sword,judge),die('天秤',balance,sword,5)],{...low,...big},L+B,
+    skill(5,'demote','この投は★1の攻撃が0',extra('verdict',18,'奪った攻撃の合計が20以上の投、物攻＋18')));
+  const eater=unit('eater','喰らい','ghost',[0,7,2,3]),bite=unit('eater2','喰らい','ghost',[0,7,2,3]),eshell=unit('eatershell','殻','ghost',[0,3,2,7]);
+  elite('e3a_eater','共鳴喰らい','種族とスキルが重なると満腹が早い。物攻で短期決戦を狙おう。',
+    [die('捕食',eater,eshell,5),die('共鳴',eshell,bite,3)],{...curse,...hunt},C+H+'呪いと同族狩りの反応ごとに満腹＋1。',
+    skill(4,'feast','この投は蓄積した能力上昇が1.5倍',extra('glut',26,'第一の投に満腹4以上なら全消費し魔攻＋26')));
+  const shade=unit('shade','影','ghost',[7,0,1,4]),dark=unit('dark','闇','ghost',[3,0,2,7]),claw=unit('shade2','影','ghost',[7,0,1,4]);
+  elite('e3a_shadow','背後の影','裏の防御は有効。物防を用意して奇襲に備えよう。',
+    [die('吸収',shade,dark,3),die('潜伏',dark,claw,5)],{...side,backSteal:1},S+'裏の通常マナを奪う。',
+    skill(3,'deepen','次の投に奪うマナを2倍にする',extra('ambush',21,'奪ったマナが12以上なら全消費し物攻＋21')));
+  const witch=unit('witch3','魔女','trick',[0,7,4,1]),glass=unit('mirror3','鏡','trick',[1,3,7,1]),spell=unit('witch3b','魔女','trick',[0,7,4,1]);
+  boss('b3a_witch','入れ替えの魔女','攻撃役を複数のダイスに分け、反転後の魔法攻撃に備えよう。',
+    [die('入れ替え',witch,glass),die('鏡の守り',glass,spell,5),die('追い打ち',spell,glass,3)],
+    {shuffle:1,shuffleEvery:2},'開始時と2投ごとに各ダイスの解放済みの面を並べ替える。',
+    skill(3,'witchFlip','次の1投、攻撃最大の味方ダイス1個の攻防を反転',
+      extra('flipGain',80,'反転で減った味方の合計攻撃と同じだけ魔攻上昇（最大＋80）')));
+  const pin=unit('needle3','針','ore',[8,0,1,3]),hill=unit('pinhill','針山','ore',[3,0,2,7]),needles=unit('needle3b','針','ore',[8,0,1,3]);
+  boss('b3a_needle','針の王','同じ味方が繰り返し表に出ると危険。物防と速攻を用意しよう。',
+    [die('針の印',pin,hill,3),die('針山',hill,pin,5),die('刺突',needles,hill)],
+    {needleMark:A3.needle},'各投、表の味方に投数分の針が残る。表の針の合計1本につき物攻が基本戦力の1.5%上がる。',
+    skill(4,'needleX2','この投の攻撃加算と第二判定で針を2倍に数える',extra('pinned',26,'表の1体が8本以上なら物攻＋26')));
+  const king=unit('mirrorking','鏡王','gold',[4,4,2,2]),pane=unit('mirrorpane','鏡面','gold',[2,2,4,4]),copy=unit('echo','反響','gold',[5,5,1,1]);
+  boss('b3a_mirror','写し鏡の王','主力種族を複数ダイスにまたがせず、別種族でも攻めよう。',
+    [die('写し鏡',king,pane,5),die('鏡面',pane,king,3),die('反響',copy,pane,5)],
+    {mirror:A3.mirror},'開始時に最高段の種族を1つ写し、1段につき全能力が基本戦力の8%上がる。対象は戦闘中固定。',
+    skill(4,'recopy','表で発動中の種族の合計段数×基本戦力の4%を全能力に加算（この投）',
+      extra('mirrorHit',18,'写した種族が表に2体以上（第一の投は1体以上）なら物攻・魔攻＋18')));
+
+  // 旧セーブでは遭遇済みの6面を3個に複製しており、技付きの面は各敵の等級Ⅶだけ。
+  function legacy(faces,mc,action,skill,second){
+    const def=U[faces[6].replace(/_plain$/,'')];
+    Object.assign(def,{mc,action,skill,second});
+  }
+  legacy(judge,5,'demote','★1の攻撃を0にする',extra('verdict',21,'奪った攻撃が基本戦力の20%以上で物攻＋21'));
+  legacy(eater,4,'feast','能力上昇を1.5倍',extra('glut',21,'上昇量が基本戦力以上で魔攻＋21'));
+  legacy(shade,4,'deepen','次の投に奪うマナを2倍',extra('ambush',21,'4マナ以上で全消費し物攻＋21'));
+  legacy(witch,5,'swapBack','攻撃最大の表と裏を交換',extra('reshuffle',34,'並べ替え直後に合計攻撃が下がると魔攻＋34'));
+  legacy(pin,4,'needleX2','針の攻撃加算を2倍',extra('pinned',34,'表の1体に針が10本以上で物攻＋34'));
+  unit('mirrorking2','鏡王','gold',[4,4,2,2]); // 旧版の3個目
+  legacy(king,5,'recopy','表の種族段数に応じて強化',extra('mirrorHit',20,'写した種族が表に2体以上で物攻・魔攻＋20'));
+  for(const k in ENC)if(ENC[k].act===3&&!ENC[k].mods?.a3)ENC[k].retired=true;
+}
+// 第3章の問いの処理。E.a3b は戦闘中ずっと残る上昇、E.a3t はこの投だけの上昇（tot で足す）。
+const A3K={物攻:'pd',破甲:'pd',魔攻:'md',破魔:'md',物防:'pa',減力:'pa',魔防:'ma',減魔:'ma'};
+function a3Gain(E,k,v){E.a3b=E.a3b||{pa:0,ma:0,pd:0,md:0};E.a3b[k]+=v;E.a3sum=(E.a3sum||0)+v}
+function a3Cast(B,t,second){
+  const E=B.E,m=E.mods;
+  if(!m.curse||E.hp<=0)return;
+  const name=t.u.pilot===undefined?(second?t.def.effect:t.def.active):'';
+  let k=A3K[name];
+  if(name==='両防強化'||name==='両防低下')k=name;
+  if(!k){const b=baseStats(t.u);k=b.pa>=b.ma?'pd':'md'}
+  if(m.a3===2){
+    if(E.curseKeys.has(k))E.repeated=true;
+    E.curseKeys.add(k);
+    if(E.cursed)return;
+    E.cursed=true;
+    E.feed++;
+  }
+  const v=E.S*m.curse;
+  if(k==='両防強化'){a3Gain(E,'pa',v/2);a3Gain(E,'ma',v/2)}
+  else if(k==='両防低下'){a3Gain(E,'pd',v/2);a3Gain(E,'md',v/2)}
+  else a3Gain(E,k,v);
+  if(m.a3===2)B.L.push(['e','呪いが反応　'+(SLAB[k]|| (k==='両防強化'?'両攻撃':'両防御'))+'＋'+Math.round(v)]);
+}
+function a3Pre(B){
+  const {P,E}=B,m=E.mods;
+  if(m.a3===2){
+    // 先に今回分を確定。連続で第一が出ても次投の予約と混ざらない。
+    if(m.shuffle){E.flipDue=E.flipTurn===B.t;E.flip=null}
+    E.cursed=E.repeated=E.blockedAssist=false;
+    E.curseKeys=new Set();E.packCount=0;
+    E.feed??=0;
+    E.starOne=P.ents.some(e=>e.u&&!e.extra&&(e.u.star||1)===1);
+    E.echo=0;
+  }
+  if(m.needleMark){
+    const nd=E.needles??={},seen=new Set();
+    let n=0,mx=0;
+    for(const e of P.ents){
+      if(!e.u||e.extra||e.blank)continue;
+      const k=e.u.uid||(e.u.id+'@'+e.di+':'+e.face);
+      if(seen.has(k))continue;
+      seen.add(k);nd[k]=(nd[k]||0)+B.t;
+      n+=nd[k];mx=Math.max(mx,nd[k]);
+    }
+    E.needleMax=mx;E.needleAtk=Math.round(E.S*m.needleMark*n);E.needleT=B.t;
+    if(n)B.L.push(['e','針の印：表の針'+n+'本（最多'+mx+'本）　物攻＋'+E.needleAtk]);
+  }
+  if(m.hunt){
+    let n=0;
+    P.dice.forEach((d,di)=>{
+      const e=topOf(P,di);if(!e)return;
+      for(const x of new Set([e.d.sp,e.d.sp2]))if(x&&NSP[x]&&spT(P,di,x))n++;
+    });
+    if(n){
+      E.packCount=n;
+      if(m.a3===2)E.feed++;
+      const v=E.S*m.hunt*(m.a3===2?1:n);
+      a3Gain(E,'pd',v);a3Gain(E,'md',v);
+      B.L.push(['e','同族狩り：シナジー'+n+'つ　物防・魔防＋'+Math.round(v)]);
+    }
+  }
+}
+// 援護・格下除け（rolesApply から呼ぶ。A は自軍、D は敵）
+function a3Roles(A,D){const m=D.mods;if(!A.mine||!m?.a3)return;
+  if(m.lowStar){const k=D.demoteT===D.tnow?0:m.lowStar;A.ents.concat(A.subs).forEach(e=>{if(e.u&&(e.u.star||1)===1){e.mul.pa*=k;e.mul.ma*=k}})}}
+// この投の参加面だけを反転する。面の基礎値と軍団全体の補正は移さない。
+const flipStat={pa:'pd',pd:'pa',ma:'md',md:'ma'};
+function witchFlip(P){
+  const entries=P.ents.concat(P.subs).filter(e=>e.u);
+  if(!entries.length)return {di:-1,drop:0,defGain:0,gain:0};
+  const before=tot(P),scores=P.dice.map(()=>0);
+  for(const e of entries)scores[e.di]+=fin(e,'pa')+fin(e,'ma');
+  const di=scores.indexOf(Math.max(...scores));
+  for(const e of entries)if(e.di===di)e.witchFlip=true;
+  const after=tot(P);
+  return {di,drop:(before.pa+before.ma)-(after.pa+after.ma),defGain:(after.pd+after.md)-(before.pd+before.md),gain:0};
+}
+function flipResult(f){
+  if(f.di<0)return '反転対象なし';
+  const n=Math.round(Math.abs(f.drop));
+  return 'ダイス'+(f.di+1)+'反転　攻撃'+(n?(f.drop>0?'−':'＋')+n:'変化なし')+
+    (f.gain?' → 敵の魔攻＋'+f.gain:'　第二不発');
+}
+// 自軍の攻撃の直前：大物狙い、奪ったマナと上昇量で決まる第二。
+function a3Attack(B){
+  const {P,E,L}=B,m=E.mods,host=E.ents.find(e=>e.di===0&&e.u);
+  const lead=unitAt(E,0,0)&&U[E.dice[0].faces[0].id],s=lead?.second;
+  const current=m.a3===2,first=E.casts.some(c=>c.di===0&&c.stage==='第一');
+  E.a3t={pa:0,ma:0,pd:0,md:0};
+  let stolen=0;
+  if(m.bigGame){
+    const c=P.ents.filter(e=>e.u&&!e.blank&&(e.u.star||1)>=2).sort((a,b)=>(b.u.star-a.u.star)||((fin(b,'pa')+fin(b,'ma'))-(fin(a,'pa')+fin(a,'ma'))))[0];
+    if(c){
+      const pa=fin(c,'pa'),ma=fin(c,'ma');
+      c.mul.pa*=m.bigGame;c.mul.ma*=m.bigGame;
+      const dpa=pa-fin(c,'pa'),dma=ma-fin(c,'ma');
+      stolen=dpa+dma;E.a3t.pa+=dpa;E.a3t.ma+=dma;
+      L.push(['e','大物狙い：'+c.d.name+'★'+c.u.star+'の攻撃を奪った（物攻'+dpa+'・魔攻'+dma+'）']);
+    }
+  }
+  const prev=E.lastAtk;
+  if(E.flipDue){
+    const f=E.flip=witchFlip(P);
+    if(s?.kind==='flipGain'&&host)f.gain=Math.min(s.power,Math.round(Math.max(0,f.drop)));
+    if(f.gain){
+      host.flat.ma+=f.gain;
+      enemyCast(E,0,0,lead,flipResult(f),'第二');
+    }else L.push(['e',flipResult(f)]);
+    return;
+  }
+  if(m.a3===1&&m.shuffleEvery){const v=tot(P);E.lastAtk=v.pa+v.ma}
+  if(!s||!host)return;
+  let stat=s.stat,note;
+  switch(s.kind){
+    case 'repeatCurse':if(!first||!E.repeated)return;break;
+    case 'cursedStar':if(!first||!E.cursed||!E.starOne)return;break;
+    case 'boundStar':if(!first||!E.blockedAssist||!E.starOne)return;break;
+    case 'tripleTrial':if(!first||!E.blockedAssist||!E.cursed||!E.starOne)return;break;
+    case 'pack':if(!first||E.packCount<2)return;break;
+    case 'stolen':if(!first||stolen<15)return;break;
+    case 'curseThorn':if(!first||!E.cursed)return;break;
+    case 'verdict':
+      if(stolen<(current?20:E.S*.2))return;
+      stat='pa';note='判決';break;
+    case 'ambush':
+      if((E.a3mana||0)<(current?12:4))return;
+      E.a3mana=0;stat='pa';note='背後の一撃';break;
+    case 'glut':
+      if(current){if(!first||E.feed<4)return;E.feed=0}
+      else if((E.a3sum||0)<E.S)return;
+      stat='ma';note='飽食';break;
+    case 'reshuffle':
+      if(B.t<=1||(B.t-1)%m.shuffleEvery||prev==null||E.lastAtk>=prev)return;
+      stat='ma';note='崩れた並びを突く';break;
+    case 'pinned':
+      if((E.needleMax||0)*(current&&first?2:1)<(current?8:10))return;
+      stat='pa';note='針の束';break;
+    case 'mirrorHit':{
+      const n=P.ents.filter(e=>e.u&&(e.d.sp===E.mirrorSp||e.d.sp2===E.mirrorSp)).length;
+      if(!E.mirrorSp||n<(current&&first?1:2))return;
+      host.flat.pa+=s.power;host.flat.ma+=s.power;
+      enemyCast(E,0,0,lead,'写しの一撃　物攻・魔攻＋'+s.power,'第二');return;
+    }
+    default:return;
+  }
+  host.flat[stat]+=s.power;
+  enemyCast(E,0,0,lead,(note||'連携')+'　'+SLAB[stat]+'＋'+s.power,'第二');
+}
+// order[移動先] = 元の面。合体状態と共有マナを保ち、機体の参照先も同じ置換で移す。
+function witchMove(P,d,order){
+  for(const key of ['faces','mana','str','grow','burn','ash']){
+    const a=d[key],old=a.slice();
+    order.forEach((from,to)=>{a[to]=old[from]});
+  }
+  for(const g of P.trios||[])if(g.d===d)g.faces=g.faces.map(f=>order.indexOf(f)).sort((a,b)=>a-b);
+}
+function witchShuffle(P){
+  for(const d of P.dice){
+    const order=[0,1,2,3,4,5],open=order.filter(f=>d.open[f]);
+    for(let i=open.length-1;i>0;i--){
+      const a=open[i],b=open[rnd(i+1)];
+      [order[a],order[b]]=[order[b],order[a]];
+    }
+    witchMove(P,d,order);
+  }
+}
+// 自軍の攻撃のあと：入れ替えの魔女は指定の投数ごとに次の投の並びを変える。
+function a3Mid(B){const P=B.P,m=B.E.mods;
+  if(m.shuffleEvery&&B.t%m.shuffleEvery===0){witchShuffle(P);B.L.push(['e','入れ替え：次の投から自軍の面の並びが変わる'])}}
+function a3Bonus(E){const r={pa:0,ma:0,pd:0,md:0},k=E.feastT===E.tnow?1.5:1;if(E.needleT===E.tnow)r.pa+=(E.needleAtk||0)*(E.needleX2T===E.tnow?2:1);if(E.a3b)KS.forEach(x=>r[x]+=E.a3b[x]*k);if(E.a3t)KS.forEach(x=>r[x]+=E.a3t[x]);if(E.echo)KS.forEach(x=>r[x]+=E.echo);return r}
+// 強敵・主は次の投の条件と蓄積を表示。演出中は判定済みの結果を使う。
+function a3Tell(E,anim){
+  const s=U[E.dice[0].faces[0].id].second;
+  if(!s)return;
+  const t=G.battle.t+1;
+  let note,danger=false;
+  switch(s.kind){
+    case 'glut':
+      note='満腹 '+(E.feed||0)+'/4　'+s.text;danger=E.feed>=3;break;
+    case 'ambush':
+      note='奪取 '+(E.a3mana||0)+'/12'+(E.deepenUntil>=t?'（次は2倍）':'')+'　'+s.text;
+      danger=E.a3mana>=8||E.deepenUntil>=t;break;
+    case 'verdict':note='判決　'+s.text;break;
+    case 'flipGain':{
+      const due=E.flipTurn===t;
+      const next=due?'次の投で攻防反転':'並べ替えまであと'+(E.mods.shuffleEvery-(t-1)%E.mods.shuffleEvery)+'投';
+      if(anim)return {note:E.flip?flipResult(E.flip):due?'次の投で攻防反転':'この投は反転なし',danger:!!E.flip};
+      return {note:(E.flip?flipResult(E.flip)+' ／ ':'')+next,danger:due};
+    }
+    case 'reshuffle':
+      danger=t>1&&(t-1)%E.mods.shuffleEvery===0;
+      note=danger?'並べ替え直後　合計攻撃が前投の'+E.lastAtk+'未満なら魔攻＋'+s.power:
+        '次の並べ替えまであと'+(E.mods.shuffleEvery-(t-1)%E.mods.shuffleEvery)+'投　'+s.text;
+      break;
+    case 'pinned':{
+      const max=Math.max(0,...Object.values(E.needles||{}));
+      note='現在最多'+max+'本、次の表に＋'+t+'本　'+s.text;
+      danger=max+t>=8;break;
+    }
+    case 'mirrorHit':
+      note=E.mirrorSp?'写し鏡 '+NSP[E.mirrorSp]+E.mirrorT+'段　'+s.text:'写せる種族なし　第二は不発';
+      break;
+    default:return;
+  }
+  if(anim){
+    const cast=E.casts.find(c=>c.stage==='第二');
+    return {note:cast?'第二発動　'+cast.text:'この投の第二は不発',danger:!!cast};
+  }
+  return {note,danger};
+}
+function a3Intent(E){const m=E.mods,h=[];
+  if(m.a3===2){
+    if(m.curse)h.push('呪い：毎投最初の味方スキルに対抗＋'+Math.round(E.S*m.curse));
+    if(m.sideSeal)h.push('横の援護無効');
+    if(m.lowStar)h.push('★1の攻撃半減');
+    if(m.hunt)h.push('表の種族発動で両防御＋'+Math.round(E.S*m.hunt)+'（毎投1回）');
+    if(m.bigGame)h.push('表の最高★（★2以上）1体の攻撃を半分奪う');
+    if(m.backSteal)h.push('裏の通常マナを奪う');
+    if(m.needleMark)h.push('表の針1本につき物攻＋基本戦力の1.5%');
+    if(m.mirror)h.push('写した1段につき全能力＋基本戦力の8%');
+  }else{
+  if(m.curse)h.push('呪い：スキル1回で打ち消す側＋'+Math.round(E.S*m.curse));
+  if(m.sideSeal)h.push('横封じ：援護が働かない');
+  if(m.lowStar)h.push('格下除け：★1の攻撃'+Math.round(m.lowStar*100)+'%');
+  if(m.hunt)h.push('同族狩り：シナジー1つで物防・魔防＋'+Math.round(E.S*m.hunt));
+  if(m.bigGame)h.push('大物狙い：最も★の高い1体の攻撃を奪う');
+  if(m.backSteal)h.push('裏狙い：裏のマナを奪う（'+(E.a3mana||0)+'）');
+  if(m.mirror)h.push('写し鏡');if(m.shuffleEvery)h.push('3投ごとに面を並べ替え');if(m.needleMark)h.push('針の印：次の投は表に針'+((E.tnow||0)+1)+'本ずつ');
+  }
+  if(E.a3b){const b=E.a3b;h.push('上昇 物攻'+Math.round(b.pa)+'・魔攻'+Math.round(b.ma)+'・物防'+Math.round(b.pd)+'・魔防'+Math.round(b.md))}
+  return h}
+// 第2章の問いの処理。P.a2 に相手の敵軍を入れ、tot の中でダイスごとに装甲と飛行を掛ける。
+function a2State(E){const m=E.mods,t=E.tnow||1,S=E.S||0;
+  const swapMode=m.swap?(Math.floor((t-1)/m.swap)%2===0?'armor':'fly'):null;
+  let armor=0,fly=0,second=0;
+  if(m.armor||swapMode==='armor')armor=S*(m.armor||A2.armor);
+  if(m.colossus)armor=E.armorV||0;
+  if(E.hardenT===t)armor+=E.harden;
+  if(E.armorUpUntil>=t)armor*=m.armorUpK??2;
+  if(m.fly||swapMode==='fly')fly=1;
+  if(m.queen){const n=E.illus||0;fly=n>=2?2:n>=1?1:0}
+  if(E.gustT===t)fly=m.gustFly??2;
+  if(E.empowerT===t){if(swapMode==='armor')armor*=1.5;else if(swapMode==='fly')second=.3}
+  return{armor:Math.round(armor),fly,second,mode:swapMode}}
+function a2Apply(A){
+  const E=A.a2,st=a2State(E),per={};
+  for(const e of A.ents.concat(A.subs)){if(!e.u)continue;const d=per[e.di]=per[e.di]||{pa:0,ma:0};d.pa+=fin(e,'pa');d.ma+=fin(e,'ma')}
+  const ds=Object.values(per),before=ds.reduce((s,d)=>s+d.pa+d.ma,0);let stopped=0,flyCut=0;
+  if(st.armor)for(const d of ds){if(d.pa+d.ma>0&&d.pa<=st.armor&&d.ma<=st.armor)stopped++;d.pa=Math.max(0,d.pa-st.armor);d.ma=Math.max(0,d.ma-st.armor)}
+  const beforeFlight=ds.reduce((n,d)=>n+d.pa+d.ma,0);
+  ds.sort((a,b)=>(b.pa+b.ma)-(a.pa+a.ma));
+  ds.forEach((d,i)=>{const k=i<st.fly?(E.headwindT!=null&&E.headwindT===E.tnow ? .4 : E.mods.flyK??.5):i===st.fly&&st.second?1-st.second:1;if(k<1){flyCut+=(d.pa+d.ma)*(1-k);d.pa*=k;d.ma*=k}});
+  A._a2={stopped,flyCut,before,beforeFlight,armor:st.armor,fly:st.fly};
+  return{pa:ds.reduce((s,d)=>s+d.pa,0),ma:ds.reduce((s,d)=>s+d.ma,0)}}
+function riposteTarget(maxHp){return Math.ceil(maxHp*.2)}
+// 投の開始時：持ち越した守りを受け取り、開始時に判定する第二を解決する。
+function a2Start(B){
+  const E=B.E,m=E.mods,t=B.t,host=E.ents.find(e=>e.u),lead=unitAt(E,0,0)&&U[E.dice[0].faces[0].id],s=lead?.second,L=B.L;
+  // hookV2 が消費するスキル用の keep とは分け、攻撃解決まで保持する。
+  E.carriedDef=E.keepNext||null;E.keepNext=null;
+  if(E.carriedDef&&(E.carriedDef.pd||E.carriedDef.md))L.push(['e','持ち越した守り　物防＋'+E.carriedDef.pd+'・魔防＋'+E.carriedDef.md]);
+  const st=a2State(E);
+  if(m.swap){L.push(['e',st.mode==='armor'?'装甲の形（装甲'+st.armor+'）':'飛行の形']);
+    if(t>1&&(t-1)%m.swap===0){const lost=(E.swapHP??E.maxHp)-B.pre.e;E.swapHP=B.pre.e;
+      if(host&&s?.kind==='swapRiposte'){if(lost<riposteTarget(E.maxHp)){host.flat.pa+=s.power;host.flat.ma+=s.power;enemyCast(E,0,0,lead,'切替の反撃　物攻・魔攻＋'+s.power,'第二')}else L.push(['e','切替の反撃を阻止'])}}}
+  if(host&&E.carriedDef){const kept=E.carriedDef.pd+E.carriedDef.md,ids=E.dice.flatMap(d=>d.faces).map(u=>u&&U[u.id]).filter(Boolean),
+      pa=ids.reduce((a,d)=>a+d.pa,0),ma=ids.reduce((a,d)=>a+d.ma,0),add=(n,txt,stage)=>{if(n<=0)return;
+        if(Math.abs(pa-ma)<=Math.max(pa,ma)*.2){host.flat.pa+=Math.round(n/2);host.flat.ma+=Math.round(n/2)}else host.flat[pa>ma?'pa':'ma']+=Math.round(n);
+        if(stage)enemyCast(E,0,0,lead,txt,stage);else L.push(['e',txt])};
+    if(s?.kind==='loadedShot'&&E.shotTurn===t){
+      if(kept>0){const r=kept+s.power;add(r,'装填した砲撃　攻撃＋'+r,'第二');E.carriedDef=null}
+      else L.push(['e','守りが残らず砲撃を阻止']);
+    }else if(s?.kind==='release'&&E.lastDefHit&&kept>=E.lastDefHit*(s.threshold??1)){const r=Math.round(kept*(m.releaseK??1))+(s.power??0);add(r,'守りを全部撃ち出す　攻撃＋'+r,'第二');E.carriedDef=null}
+    else if(m.keepAtk)add(Math.round(kept*m.keepAtk),'ためた守りで反撃　攻撃＋'+Math.round(kept*m.keepAtk))}
+  if(host&&s?.kind==='mirage'&&(E.illus||0)>=m.queen){E.illus=0;host.flat.ma+=s.power;enemyCast(E,0,0,lead,'幻を全部使って魔攻＋'+s.power,'第二')}
+  if(host&&s?.kind==='overload'&&E.armorV>=Math.round(E.S*A2.colossusCap)-1e-9&&E.armorV>0){if(s.reset)E.armorV=0;host.flat.pa+=s.power;enemyCast(E,0,0,lead,'過負荷　物攻＋'+s.power,'第二')}
+}
+// 自軍の攻撃を解決してから、各ダイスの技と同じ面の条件を1回判定する。
+// 攻撃を受けなかった属性の守りは keepNext に含まれない。
+function a2Links(B,r){
+  const {P,E}=B;
+  for(const [di,d] of E.dice.entries()){
+    const u=unitAt(E,di,0),def=u&&U[u.id],s=def?.second;
+    if(!s?.stat)continue;
+    const host=E.ents.find(e=>e.di===di&&e.u);
+    if(!host)continue;
+    const fired=E.casts.some(c=>c.di===di&&c.face===0&&c.stage==='第一');
+    const flight=r.beforeFlight>0&&r.flyCut>=r.beforeFlight*.4;
+    let amount=s.power,note;
+    switch(s.kind){
+      case 'charge':
+        if((s.when==='stop'?r.stopped>0:flight)&&(d.feathers||0)<2){
+          d.feathers=(d.feathers||0)+1;
+          B.L.push(['e',def.name+'　羽＋1（'+d.feathers+'/2）']);
+        }
+        if(!fired||!d.feathers)continue;
+        note='羽'+d.feathers+'枚消費';amount*=d.feathers;d.feathers=0;break;
+      case 'spend':
+        if(!fired||!E.keepNext?.[s.guard])continue;
+        note=SLAB[s.guard]+E.keepNext[s.guard]+'消費';E.keepNext[s.guard]=0;break;
+      case 'dive':
+        if(!fired||!flight)continue;
+        note='飛行から急襲';break;
+      case 'barb':
+        if(!fired||!(P.reflected>0))continue;
+        note='反射から追撃';break;
+      case 'spores':
+        if(!fired||!r.stopped)continue;
+        note='装甲から胞子を放出';break;
+      default:continue;
+    }
+    host.flat[s.stat]+=amount;
+    enemyCast(E,di,0,def,note+'　'+SLAB[s.stat]+'＋'+amount,'第二');
+  }
+}
+// 持ち越す守りを確定し、敵の攻撃前に反撃を処理する。
+function a2Mid(B){
+  const P=B.P,E=B.E,m=E.mods,v=P.view,L=B.L,host=E.ents.find(e=>e.u),lead=unitAt(E,0,0)&&U[E.dice[0].faces[0].id],s=lead?.second;
+  if(!v)return;
+  if(m.keep){
+    // 防御半減などの補正も含め、持ち越しを足さない場合の防御を上限の基準にする。
+    const base=tot(E,null),pd=Math.round(base.pd),md=Math.round(base.md);
+    const left=(atk,def,cap)=>atk>0?Math.min(cap*m.keep,Math.max(0,def-atk)):0;
+    E.keepNext={pd:left(v.pa,v.epd,pd),md:left(v.ma,v.emd,md)};
+    E.lastDefHit=(v.pa>0?pd:0)+(v.ma>0?md:0);
+  }
+  if(m.colossus){const step=E.S*A2.colossusStep,cap=Math.round(E.S*A2.colossusCap);E.armorV=Math.max(0,Math.min(cap,(E.armorV||0)+Math.sign(v.pa-v.ma)*step));L.push(['e','巨像の装甲　'+Math.round(E.armorV)+'/'+cap])}
+  if(m.queen){E.illus=Math.max(0,Math.min(m.queen,(E.illus||0)+Math.sign(v.ma-v.pa)));L.push(['e','幻　'+E.illus+'/'+m.queen])}
+  const r=P._a2;
+  if(r&&!m.a3)a2Links(B,r);
+  if(!host||!s||!r)return;
+  if(s.kind==='crush'&&r.stopped>=2){host.flat.pa+=s.power;enemyCast(E,0,0,lead,'装甲の反撃　物攻＋'+s.power,'第二')}
+  if(s.kind==='swoop'&&r.before>0&&r.flyCut*2>=r.before){host.flat.ma+=s.power;enemyCast(E,0,0,lead,'急降下　魔攻＋'+s.power,'第二')}
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function riposteIntent(E,anim,st,s){
+  const b=G.battle,period=E.mods.swap,turn=b.t+(anim?0:1);
+  const mode=st.mode==='armor'?'装甲':'飛行',next=st.mode==='armor'?'飛行':'装甲';
+  const boost='物攻・魔攻＋'+s.power;
+  // 切替投の演出では既に次の区間が始まっている。直前の判定結果だけを見せる。
+  if(anim&&turn>1&&(turn-1)%period===0){
+    const fired=E.casts.some(c=>c.stage==='第二');
+    return {danger:fired,note:mode+'に切替　'+(fired?'反撃発動　'+boost:'反撃阻止！')};
+  }
+  const target=riposteTarget(E.maxHp),lost=(E.swapHP??E.maxHp)-(anim?b.pre.e:E.hp);
+  const left=period-(turn-1)%period,need=Math.max(0,target-lost);
+  const due=!anim&&b.t>0&&b.t%period===0;
+  if(due)return {danger:need>0,note:'次の投で'+mode+'に切替　'+(need?'反撃確定　'+boost:'反撃阻止！')};
+  return {danger:need>0&&left===1,note:mode+' → '+next+'まで残り'+left+'投　'+
+    (need?'反撃阻止まであと'+need:'反撃阻止！')+'（'+lost+'/'+target+'）'+(need?'　未達で'+boost:'')};
+}
+function a2Intent(E,anim){
+  const st=a2State(Object.assign(Object.create(E),{tnow:G.battle.t+(anim?0:1)})),h=[];
+  if(st.armor)h.push('装甲'+st.armor+'（ダイスごと）');
+  if(st.fly)h.push('飛行：最強ダイス'+(st.fly>1?'2個':'')+(E.headwindT===G.battle.t&&anim?'の攻撃6割減':'の攻撃半分'));
+  if(E.mods.keep)h.push('持ち越し 物防'+(E.keepNext?.pd??E.carriedDef?.pd??0)+'・魔防'+(E.keepNext?.md??E.carriedDef?.md??0));
+  if(E.mods.colossus)h.push('巨像の装甲 '+Math.round(E.armorV||0)+'/'+Math.round(E.S*A2.colossusCap));
+  if(E.mods.queen)h.push('幻 '+(E.illus||0)+'/'+E.mods.queen);
+  if(E.mods.thornP)h.push('倒し切れない攻撃を'+Math.round((E.mods.thornP+(anim?E.c.reflectBonus||0:0))*100)+'%反射');
+  if(E.shotTurn===G.battle.t+1){
+    const kept=(E.keepNext?.pd||0)+(E.keepNext?.md||0);
+    h.push(kept?'装填完了　次の投に砲撃（攻撃＋'+(kept+U[E.dice[0].faces[0].id].second.power)+'）':'守りを削り切ったため次の砲撃は不発');
+  }
+  if(E.mods.a3)h.push(...a3Intent(E));
+  let tell=E.mods.a3===2?a3Tell(E,anim):undefined;
+  for(const [i,d] of E.dice.entries())d.faces.forEach((u,f)=>{if(!u||!unitAt(E,i,f))return;const def=U[u.id];if(!def.action)return;
+    const mana=anim?E._m0[i][f]:d.mana[f],s=def.second;
+    if(E.mods.swap&&s?.kind==='swapRiposte')tell=riposteIntent(E,anim,st,s);
+    const label=E.dice.length>1?'ダイス'+(i+1)+' ':'';
+    const charge=s?.kind==='charge'?'羽'+(d.feathers||0)+'/2 ':'';
+    const ready=!anim&&mana>=def.mc&&E.mods.a3===2?'条件待ち　':!anim&&mana+1>=def.mc?'発動まであと'+Math.max(0,def.mc-mana)+'マナ　':'';
+    if(s?.kind==='flipGain'){
+      h.push(def.name+' '+mana+'/'+def.mc+'　攻撃最大の1個を反転。減った攻撃を魔攻に変換（最大＋'+s.power+'）');
+    }else h.push(label+def.name+' '+mana+'/'+def.mc+'　'+charge+ready+def.skill+(s&&!tell?'／第二 '+s.text:''))});
+  if(tell)return '<div class="boss-tell'+(tell.danger?' danger':'')+'"><b>'+esc(tell.note)+'</b><span id="enemy-intent">'+esc(h.join(' ／ '))+'</span></div>';
+  return '<div id="enemy-intent" class="small" style="text-align:center;color:var(--gold)">'+esc(h.join(' ／ '))+'</div>';
+}
 // 第1章の満員ダイス用。序盤3戦は空き面を含む等級Ⅰの固定配置。
 const act1BudgetBonus={strong:3,elite:5,boss:10};
+const act2BudgetBonus={strong:9,elite:10,boss:10};
 // 6面の合計÷6に援護・スキル予算を足して目標に最も近い等級を選ぶ。
 // 援護役はⅠに固定し、横4面への援護を常に+3にする。
 function gradedFaces(x,target){
@@ -1546,6 +2344,32 @@ function gradedFaces(x,target){
     if(next<gap){best=ids.slice();gap=next}
   }
   return [best];
+}
+// 第2・3章。ダイスごとに配分目標を挟む2候補を作り、軍団合計が最も近い組を選ぶ。
+// 同差なら配分のずれが小さい方、それも同じなら低い等級を優先。空き面は0点。
+function gradeArmy(x,target){
+  const budget=(target-x.reserve)*6,weights=x.formation.reduce((s,d)=>s+d.weight,0);
+  function choices({faces,weight}){
+    const want=budget*weight/weights,ids=faces.map(f=>f?f[0]:null);
+    let sum=ids.filter(Boolean).length*Math.round(statBudget(1));
+    const snapshot=()=>({ids:ids.slice(),sum,error:Math.abs(sum-want)});
+    if(sum>=want)return [snapshot()];
+    for(let grade=2;grade<=(x.act===3?8:6);grade++)for(const f of [2,5,1,3,4,0]){
+      if(!faces[f]||ASSIST[U[ids[f]].jobs[0]])continue;
+      const prev=snapshot();
+      ids[f]=faces[f][grade-1];
+      sum+=Math.round(statBudget(grade))-Math.round(statBudget(grade-1));
+      if(sum>=want)return [prev,snapshot()];
+    }
+    return [snapshot()];
+  }
+  let rows=[{layout:[],sum:0,error:0}];
+  for(const die of x.formation){
+    const options=choices(die);
+    rows=rows.flatMap(r=>options.map(o=>({layout:r.layout.concat([o.ids]),sum:r.sum+o.sum,error:r.error+o.error})));
+  }
+  rows.sort((a,b)=>Math.abs(a.sum-budget)-Math.abs(b.sum-budget)||a.error-b.error||a.sum-b.sum);
+  return {layout:rows[0].layout,S:rows[0].sum/6};
 }
 const ENCP={};for(const k in ENC){if(ENC[k].retired)continue;const q=ENC[k].pool+(ENC[k].act||1);(ENCP[q]=ENCP[q]||[]).push(k)}
 const spLab=d=>d.sp==='foe'?'敵':(NSP[d.sp]||SPN[d.sp]||'')+(d.sp2?'・'+NSP[d.sp2]:'');
@@ -1702,13 +2526,14 @@ function castV2(e,A,D,T,pw,d,B){const s=e.d.sk;if(!s||!s.ax)return;const st=e.u.
       if(n.u&&(!o.u||uval(n.u)>uval(o.u))){if(o.u)KS.forEach(k=>{n.pct[k]=o.pct[k];n.flat[k]=o.flat[k]});A.ents[wi]=n;A.subs=A.subs.filter(x=>x.di!==o.di||x.twin2);A.L.push([A.me,e.d.name+'：ダイス'+(o.di+1)+'を振り直して'+n.d.name])}else A.L.push([A.me,e.d.name+'：ダイス'+(o.di+1)+'を振り直したがそのまま'])}break}}
   A.casts.push({di:e.di,face:e.face,name:e.d.name,text:skDesc(e.d,st)+(e.fx?'（マナ加速）':''),art:e.d.art||e.d.sp,top:!e.off})}
 // ロールの固め（いつも効く）と、続いている効果。スキルより前に乗せる
-function rolesApply(A,D){speciesStats(A);const T=allTops(A),dT=allTops(D),cut={pa:0,ma:0,pd:0,md:0};
+function rolesApply(A,D){speciesStats(A);a3Roles(A,D);const sideSeal=A.mine&&D.mods?.sideSeal;const T=allTops(A),dT=allTops(D),cut={pa:0,ma:0,pd:0,md:0};
   A.buffs.forEach(b=>T.forEach(o=>o.flat[b.k]+=b.v));
   if(A.frenzy)T.forEach(o=>o.flat.pa+=A.frenzy);
   if(A.merged)A.ents.forEach(e=>{if(e.u&&A.merged.has(e.u))KS.forEach(k=>e.mul[k]*=3)});
   if(A.colS)A.ents.forEach(e=>{const v=e.u&&A.colS.get(e.u);if(v){e.flat.pd+=Math.round(v);e.flat.md+=Math.round(v)}});
   if(A.colNext){const e=T[0];if(e){e.flat.pa+=Math.round(A.colNext);e.flat.ma+=Math.round(A.colNext);A.L&&A.L.push([A.me,'金剛：ためた'+Math.round(A.colNext)+'を物攻と魔攻に'])}A.colNext=0}
-  A.ents.forEach(e=>{if(!e.u||e.extra||e.face<0)return;const sn=new Set();for(let f=0;f<6;f++){if(f===e.face||f===(e.face^1))continue;const u=unitAt(A,e.di,f);if(!u||u===e.u||sn.has(u))continue;sn.add(u);const as=ASSIST[(U[u.id].jobs||[])[0]];if(!as)continue;const b=baseStats(u);
+  A.ents.forEach(e=>{if(!e.u||e.extra||e.face<0)return;const sn=new Set();for(let f=0;f<6;f++){if(f===e.face||f===(e.face^1))continue;const u=unitAt(A,e.di,f);if(!u||u===e.u||sn.has(u))continue;sn.add(u);const as=ASSIST[(U[u.id].jobs||[])[0]];if(!as)continue;
+    if(sideSeal){D.blockedAssist=true;continue}const b=baseStats(u);
     for(const k in as){
       const v=Math.round(b[k]*as[k]);e.flat[k]+=v;
       if(!A.mine&&v){
@@ -1921,12 +2746,16 @@ function rollFace(A,di,adv){let f=rnd(6);if(adv){const g=rnd(6),v=x=>{const u=un
 function mkEnt(A,di,face,o){const u=unitAt(A,di,face),e=Object.assign({di,face,u,w:1},o||{});
   if(u){e.d=U[u.id];e.base=baseStats(u);e.flat={pa:0,ma:0,pd:0,md:0};e.pct={pa:0,ma:0,pd:0,md:0};e.mul={pa:1,ma:1,pd:1,md:1};
     if(A.mine){const p=A.dice[di].augPct||0;KS.forEach(k=>e.pct[k]+=p);const aa=A.augAtk+(A.dice[di].augAtkD||0);for(const k of relOwn()){const f=REL[k]&&REL[k].st;if(f)f(e,A)}e.pct.pa+=aa;e.pct.ma+=aa;if(hasA('hero')&&(u.star||1)===1){e.pct.pd-=.1;e.pct.md-=.1}if(A.augMul!==1)KS.forEach(k=>e.mul[k]*=A.augMul);if(hasA('reactor')&&e.d.mc>=3)e.d=Object.assign({},e.d,{mc:e.d.mc-1})}}return e}
-function fin(e,k){return Math.max(0,Math.round((e.base[k]+e.flat[k])*(1+e.pct[k])*e.mul[k]*e.w))}
+function fin(e,k){
+  if(e.witchFlip)k=flipStat[k];
+  return Math.max(0,Math.round((e.base[k]+e.flat[k])*(1+e.pct[k])*e.mul[k]*e.w))}
 function hurt(A,n){n=Math.max(0,Math.round(n));if(A.mine&&A.hp>0&&relOwn().length)n=relHit(A,n);A.hp-=n;A.taken+=n;return n}
-function tot(A){let pa=0,ma=0,pd=0,md=0,dm=0;
-  for(const e of A.ents.concat(A.subs)){if(e.u){const m=fin(e,'ma');pa+=fin(e,'pa');ma+=m;if(e.d.sp==='dragon')dm+=m;pd+=fin(e,'pd');md+=fin(e,'md')}else if(e.spore)pa+=e.spore.pa}
+function tot(A,carriedDef=A.carriedDef){let pa=0,ma=0,pd=0,md=0,dm=0,sp=0;
+  for(const e of A.ents.concat(A.subs)){if(e.u){const m=fin(e,'ma');pa+=fin(e,'pa');ma+=m;if(e.d.sp==='dragon')dm+=m;pd+=fin(e,'pd');md+=fin(e,'md')}else if(e.spore){pa+=e.spore.pa;sp+=e.spore.pa}}
+  if(A.a2){const r=a2Apply(A);pa=r.pa+sp;ma=r.ma;dm=Math.min(dm,ma)}
   const w=(A.st.weak>0?.75:1)*(1+(A.c.esc||0))*(1-(A.c.atkCut||0));
-  const result={pa:pa*w,ma:ma*w,dm:dm*w,pd:Math.max(0,(pd+A.c.pdAdd+A.carry)*A.c.pdMul-A.perm.pd),md:Math.max(0,(md+(A.c.mdAdd||0))*A.c.mdMul-A.perm.md)};return live?live.total(A,result):result}
+  const result={pa:pa*w,ma:ma*w,dm:dm*w,pd:Math.max(0,(pd+A.c.pdAdd+A.carry+(carriedDef?.pd||0))*A.c.pdMul-A.perm.pd),md:Math.max(0,(md+(A.c.mdAdd||0)+(carriedDef?.md||0))*A.c.mdMul-A.perm.md)};
+  if(A.mods?.a3){const b=a3Bonus(A);KS.forEach(k=>result[k]+=b[k])}return live?live.total(A,result):result}
 function enemyCast(E,di,f,def,text,stage='第一'){
   const name=stage==='固有'?E.name:def.name+(def.second?'・'+stage:'');
   E.casts.push({di,face:f,name,text,stage,art:def.art,top:E.ents.some(e=>e.di===di&&e.face===f),enemyHp:E.hp});
@@ -1941,7 +2770,31 @@ function enemyActives(E,P,chain){
     if(!def.action||d.mana[f]<def.mc||!unitAt(E,di,f)||E.sleeping)return;
     const host=E.ents.find(e=>e.di===di&&e.u);
     let text=def.skill,refund=0;
-    if(def.action==='brace'){
+    if(def.action==='a3Guard'){
+      if(!host)return;
+      host.flat[def.stat]+=def.power;
+    }else if(def.action==='curseLight'){
+      if(!host||!E.cursed)return;
+      host.flat.ma+=5;
+    }else if(def.action==='vineGuard'){
+      if(!host||!E.blockedAssist)return;
+      host.flat.md+=6;
+    }else if(def.action==='gateHit'){
+      if(!host||!E.starOne)return;
+      host.flat.pa+=6;
+    }else if(def.action==='a2Boost'){
+      if(!host)return;
+      host.flat[def.stat]+=def.power;
+      if(def.reflectBonus)E.c.reflectBonus=def.reflectBonus;
+    }else if(def.action==='harden'){
+      E.hardenT=E.tnow;E.harden=def.power;
+    }else if(def.action==='headwind'){
+      E.headwindT=E.tnow;
+    }else if(def.action==='stoke'){
+      if(!host)return;
+      host.flat.pa+=def.power;
+      if(E.mods.colossus)E.armorV=Math.min(Math.round(E.S*A2.colossusCap),(E.armorV||0)+E.S*A2.colossusStep);
+    }else if(def.action==='brace'){
       if(!host)return;
       const stat=E.magicShield?'md':'pd';
       host.flat[stat]+=def.power;text=SLAB[stat]+'＋'+def.power;
@@ -1957,9 +2810,13 @@ function enemyActives(E,P,chain){
     }else if(def.action==='chant'){
       if(!host)return;
       host.flat.ma+=def.power;
-    }else if(def.action==='restore'){
+    }else if(def.action==='restore'||def.action==='veilHeal'){
       const heal=Math.min(E.maxHp-E.hp,def.power);
       E.hp+=heal;text='敵軍のHP＋'+heal;
+      if(def.action==='veilHeal'&&E.mods.queen){
+        E.illus=Math.min(E.mods.queen,(E.illus||0)+1);
+        text+='　幻'+E.illus+'/'+E.mods.queen;
+      }
     }else if(def.action==='acid'){
       P.perm.pd+=def.power;text='自軍の物防−'+def.power+'（累計−'+P.perm.pd+'）';
     }else if(def.action==='silence'){
@@ -1978,6 +2835,42 @@ function enemyActives(E,P,chain){
         if(target.group)target.group.g.stored=most-refund;
         text=U[target.u.id].name+'からマナ'+refund+'吸収';
       }else text='吸収できるマナなし';
+    }else if(def.action==='armorUp'){
+      E.armorUpUntil=E.tnow+1;
+    }else if(def.action==='gust'){
+      E.gustT=E.tnow;
+    }else if(def.action==='bulwark'){
+      if(!host)return;
+      host.flat.pd+=def.power;host.flat.md+=def.power;
+      if(def.second?.kind==='loadedShot')E.shotTurn=E.tnow+1;
+    }else if(def.action==='empower'){
+      E.empowerT=E.tnow;
+    }else if(def.action==='boost'){
+      if(!host)return;
+      host.flat.pa+=def.power;
+    }else if(def.action==='demote'){
+      E.demoteT=E.tnow;P.ents.concat(P.subs).forEach(e=>{if(e.u&&(e.u.star||1)===1){e.mul.pa=0;e.mul.ma=0}});
+    }else if(def.action==='feast'){
+      E.feastT=E.tnow;
+    }else if(def.action==='deepen'){
+      E.deepenUntil=E.tnow+1;
+    }else if(def.action==='witchFlip'){
+      E.flipTurn=E.tnow+1;
+      text='次の投、攻撃最大のダイス1個を反転';
+    }else if(def.action==='swapBack'){
+      const c=P.ents.filter(e=>e.u&&!e.extra&&e.face>=0&&P.dice[e.di].open[e.face^1]).sort((a,b)=>(fin(b,'pa')+fin(b,'ma'))-(fin(a,'pa')+fin(a,'ma')))[0];
+      if(!c)return;
+      const order=[0,1,2,3,4,5],front=c.face,back=front^1;
+      order[front]=back;order[back]=front;witchMove(P,P.dice[c.di],order);
+      text=c.d.name+'を裏の面と入れ替えた';
+    }else if(def.action==='needleX2'){
+      E.needleX2T=E.tnow;
+    }else if(def.action==='recopy'){
+      let n=0;P.dice.forEach((d,di)=>{const e=topOf(P,di);if(!e)return;for(const x of new Set([e.d.sp,e.d.sp2]))if(x&&NSP[x])n+=spT(P,di,x)});
+      const v=E.S*.04*n;
+      if(E.mods.a3===2)E.echo=v;
+      else if(n)KS.forEach(k=>a3Gain(E,k,v));
+      text='表の種族合計'+n+'段　全能力＋'+Math.round(v);
     }else throw Error('不明な敵スキル '+def.action);
     d.mana[f]=refund;
     enemyCast(E,di,f,def,text);
@@ -2071,12 +2964,13 @@ function doThrow(B){
     if(E.magicShield)for(const e of E.ents)if(e.u)[e.base.pd,e.base.md]=[e.base.md,e.base.pd];
     L.push(['e',E.magicShield?'魔法盾：魔防が高い':'物理盾：物防が高い']);
   }
+  if(M.a2)a2Start(B);
   E.sleeping=B.t<=M.sleep;
   if(E.sleeping){E.ents.forEach(e=>{if(e.u){e.mul.pa=0;e.mul.ma=0}});L.push(['e','眠っている（攻撃しない'+(M.sleep>B.t?'。あと'+(M.sleep-B.t)+'投眠る':'。次の投で起きる')+'）'])}else if(M.sleep&&B.t===M.sleep+1)L.push(['e',E.name+'が目を覚ました'])
   if(M.mirror&&Math.floor((B.t-1)/2)%2===1){E.ents.forEach(e=>{if(e.u){const t=e.base.pd;e.base.pd=e.base.md;e.base.md=t}});L.push(['e','鏡：物防と魔防が入れ替わっている'])}
   if(B.t===1){if(M.shuffle)L.push(['e','入れ替え：自軍の各ダイスの面を並べ替えた']);if(E.stolen)L.push(['e','釣り人：'+E.stolen.name+'の面を封じ、その攻撃を奪った'])}
   const blankP=e=>{e.u=null;e.blank=true;P.subs=P.subs.filter(s=>s.di!==e.di)};
-  if(M.hook&&B.t%2===1){const t=P.ents.filter(e=>e.u&&!e.extra);if(t.length){const e=pick(t);L.push(['e','呪い：'+e.d.name+'を空振りにした']);blankP(e)}}
+  if(M.hook&&B.t>=(M.hookFrom||1)&&B.t%2===1){const t=P.ents.filter(e=>e.u&&!e.extra);if(t.length){const e=pick(t);L.push(['e','呪い：'+e.d.name+'を空振りにした']);blankP(e);E.c.miss=true}}
   if(M.heartDie&&P.dice.length){const di=rnd(P.dice.length);P.ents.filter(e=>e.di===di&&e.u).forEach(blankP);L.push(['e','終わりの心臓：ダイス'+(di+1)+'を空振りにした'])}
   if(B.t===1){const sp=(hasA('spear')?bv('spear')/100:0)-(hasA('reroll2')?.2:0);if(sp)P.ents.forEach(e=>{if(e.u){e.pct.pa+=sp;e.pct.ma+=sp}})}
   if(relOwn().length)relH('th',B,P,E);
@@ -2105,6 +2999,7 @@ function doThrow(B){
       if(m>=3){add(e.di,e.face^1,1);sideF(e.face).forEach(f=>add(e.di,f,1))}}}
   const cash=(P.kg||0)+(P.chinGold||0);
   speciesPre(P,E,B);speciesPre(E,P,B);
+  if(M.a3)a3Pre(B);
   if(live)live.prepare(P,cash);
   for(const A of [P,E])A._m0=A.dice.map(d=>d.mana.slice());
   // 5. マナ：表は3、裏は2、横は1たまる。この投の出目でためてから、スキルを判定する（ためる→発動→戦闘）
@@ -2114,6 +3009,7 @@ function doThrow(B){
       d.faces.forEach((u,f)=>{if(!u||!unitAt(A,di,f))return;const dd=U[u.id];let g=(A===P&&M.drain&&!tf.includes(f)&&!tf.includes(f^1))?0:1;
         if(tf.includes(f))g=3;else{const opp=tf.includes(f^1);if(opp&&g)g=2+(A===P&&hasA('under')?bv('under'):0);if(lt&&g&&(!opp||lt>=2))g+=lt>=2?1:2;if(dd.sp==='ghost'&&gt>=2&&opp&&A.subs.some(s=>s.di===di&&s.face===f))g=3}
         if(A===P&&g)g+=relMana({dd,top:tf.includes(f),opp:tf.includes(f^1),side:!tf.includes(f)&&!tf.includes(f^1),di,f});
+        if(A===P&&M.backSteal&&g&&!tf.includes(f)&&tf.includes(f^1)){E.a3mana=(E.a3mana||0)+g*(E.deepenUntil>=B.t?2:1);g=0}
         d.mana[f]=Math.min(dd.mc,d.mana[f]+g*rs+ra)})});
     if(A===P)A.dice.forEach((d,di)=>{if(d.augMana)d.faces.forEach((u,f)=>{if(u&&unitAt(A,di,f))d.mana[f]=Math.min(U[u.id].mc,d.mana[f]+d.augMana)})});
     const rm=A.jm('reson');if(rm)A.ents.forEach(e=>{if(e.u){const d=A.dice[e.di];d.mana[e.face]=Math.min(e.d.mc,d.mana[e.face]+e.d.mc*[0,.15,1,1][rm])}});
@@ -2181,7 +3077,7 @@ function doThrow(B){
     if(M.rage){const n=P.casts.length;if(n){E.rage=(E.rage||0)+n*M.rage;L.push(['e','怒り：スキル'+n+'回で攻撃+'+Math.round(E.rage*100)+'%'])}if(E.rage)T.forEach(e=>{e.pct.pa+=E.rage;e.pct.ma+=E.rage})}
     const sc=E.scl||1,mk=e=>e.d.pa>=e.d.ma?'pa':'ma';
     if(M.ramp){E.rampN=(E.rampN||0)+1;const p=M.ramp*E.rampN;T.forEach(e=>{e.pct.pa+=p;e.pct.ma+=p});L.push(['e','攻撃+'+Math.round(p*100)+'%'])}
-    if(M.armor){E.armN=(E.armN||0)+1;const p=M.armor*E.armN;T.forEach(e=>{e.pct.pd+=p;e.pct.md+=p})}
+    if(!M.a2&&M.armor){E.armN=(E.armN||0)+1;const p=M.armor*E.armN;T.forEach(e=>{e.pct.pd+=p;e.pct.md+=p})}
     if(E.curl>0){const v=Math.round(15*sc);T.forEach(e=>{e.flat.pd+=v;e.flat.md+=v});E.curl--;L.push(['e','丸まり：防御+'+v])}
     T.forEach(e=>{if(e.d.heal&&E.hp<E.maxHp){const h=Math.min(E.maxHp-E.hp,Math.round(e.d.heal*sc));E.hp+=h;L.push(['e','薬師：HP+'+h])}});
     if(E.mode>0){T.forEach(e=>{e.mul.pd*=2;e.mul.md*=2;e.mul.pa*=.5;e.mul.ma*=.5});E.mode--;L.push(['e','防御形態'])}
@@ -2191,17 +3087,28 @@ function doThrow(B){
     if(M.execute&&T[0]){const v=Math.round(P.hp*M.execute);T[0].flat.pa+=v;L.push(['e','処刑：攻撃+'+v])}
     if(M.weaken){P.st.weak+=M.weaken;L.push(['e','毒霧：弱体'+M.weaken])}
     const PT=P.ents.concat(P.subs.filter(s=>s.asTop)).filter(e=>e.u);
-    if(M.freeze&&PT.length){const e=PT.slice().sort((a,b)=>(fin(b,'pa')+fin(b,'ma'))-(fin(a,'pa')+fin(a,'ma')))[0];e.mul.pa*=.5;e.mul.ma*=.5;L.push(['e','凍結：'+e.d.name+'の攻撃を半分に'])}
-    if(M.eye){const last=E.lastP||new Set();PT.forEach(e=>{if(last.has(e.di+':'+e.face)){e.mul.pa=0;e.mul.ma=0;L.push(['e','見張る眼：'+e.d.name+'は同じ面なので無効'])}});E.lastP=new Set(PT.map(e=>e.di+':'+e.face))}
+    if(M.freeze&&PT.length){const e=PT.slice().sort((a,b)=>(fin(b,'pa')+fin(b,'ma'))-(fin(a,'pa')+fin(a,'ma')))[0];
+      const before=fin(e,'pa')+fin(e,'ma');e.mul.pa*=.5;e.mul.ma*=.5;
+      E.c.frozen=before-fin(e,'pa')-fin(e,'ma');E.c.frozenFace=e.di+':'+e.face;
+      L.push(['e','凍結：'+e.d.name+'の攻撃を半分に'])}
+    if(M.eye){const last=E.lastP||new Set();E.previousFaces=last;PT.forEach(e=>{if(last.has(e.di+':'+e.face)){
+      if(fin(e,'pa')+fin(e,'ma')>0)E.c.repeat=true;
+      if(E.c.frozenFace===e.di+':'+e.face)E.c.same=true;
+      e.mul.pa=0;e.mul.ma=0;L.push(['e','見張る眼：'+e.d.name+'は同じ面なので無効'])}});E.lastP=new Set(PT.map(e=>e.di+':'+e.face))}
     const c=T.find(e=>e.d.cmd);if(c){const b=Math.round(c.d.cmd*(c.u.sc||1));T.forEach(e=>{if(!e.d.cmd)e.flat.pa+=b});L.push(['e','指揮：ほかの敵の物攻+'+b])}}
   // 7. 攻撃
   const attack=(A,D)=>{const ta=tot(A),td=tot(D),pa=ta.pa,ma=ta.ma,dm=ta.dm;let pierce=0;
+    // 自軍の攻撃後に反撃が決まる。防御の表示は被弾時の値を保ち、攻撃を実際の合計に合わせる。
+    if(A===E&&(M.a2||M.a4)){
+      A._s2=snapStats(A);
+      A._tot.pa=pa;A._tot.ma=ma;
+    }
     for(const e of A.ents)if(e.toAsh&&A.dice[e.di].info.tier.flame>=2)pierce+=fin(e,'ma')*.5;
     if(A.c.breath)pierce+=dm*A.c.breath;pierce+=A.c.skPierce||0;
     const ig=A.ents.some(e=>e.u&&e.d.sp==='dragon')?A.c.ignMd:0,dP=Math.max(0,pa-td.pd),dM=Math.max(0,ma-td.md*(1-ig)),v=D.st.vuln>0?1.25:1;
     let raw=Math.round((dP+dM+pierce)*v);if(A.c.nullAtk){raw=0;L.push([D.me,'菌の揃い：この攻撃を無効にした'])}
     if(raw>0&&D.mark)raw+=D.mark;if(D.shield&&raw>0){const s0=Math.min(D.shield,raw);raw-=s0;D.shield=0;L.push([D.me,'盾：'+s0+'ダメージを防いだ'])}
-    if(D.mods){if(D.mods.phase&&B.t%2===0&&raw>1){raw=Math.round(raw/2);L.push([D.me,'幻影：ダメージを半分にした'])}if(D.mods.fly){if(D.fly===undefined)D.fly=D.mods.fly;if(D.fly>0&&raw>0){D.fly--;raw=Math.round(raw/2);L.push([D.me,'飛行：ダメージ半分（あと'+D.fly+'回）'])}}}
+    if(D.mods){if(D.mods.phase&&B.t%2===0&&raw>1){raw=Math.round(raw/2);L.push([D.me,'幻影：ダメージを半分にした'])}if(!D.mods.a2&&D.mods.fly){if(D.fly===undefined)D.fly=D.mods.fly;if(D.fly>0&&raw>0){D.fly--;D.c.halved=true;raw=Math.round(raw/2);L.push([D.me,'飛行：ダメージ半分（あと'+D.fly+'回）'])}}}
     if(D===P&&raw>0){
       const bank=live?P.pool:P.combo,blocked=Math.min(raw,bank.guard);
       bank.guard-=blocked;bank.broken+=blocked;
@@ -2210,7 +3117,7 @@ function doThrow(B){
       if(blocked)L.push(['p','障壁で'+blocked+'軽減']);
     }
     const dealt=hurt(D,raw);if(D.mods?.thornP&&dealt>0&&(!D.mods.surviveOnly||D.hp>0)){
-      const r=Math.max(1,Math.round(dealt*D.mods.thornP)),before=A.hp;
+      const r=Math.max(1,Math.round(dealt*(D.mods.thornP+(D.c.reflectBonus||0)))),before=A.hp;
       hurt(A,r);A.reflected=before-A.hp;L.push([D.me,'トゲ：'+A.reflected+'ダメージを返した'])}
     else A.reflected=0;
     A.view={pa:Math.round(pa),ma:Math.round(ma),epd:Math.round(td.pd),emd:Math.round(td.md),dP:Math.round(dP),dM:Math.round(dM),pierce:Math.round(pierce),weak:A.st.weak>0,raw,dealt,hpAfter:D.hp};
@@ -2229,6 +3136,7 @@ function doThrow(B){
   const end=r=>{if(r==='win'&&M.revive&&!E.revived){E.revived=true;E.hp=E.maxHp;E.reviveMul=1.3;L.push(['e','蘇る骸：HP全快でよみがえった']);return}
     if(r==='win'&&M.burst&&!E.burstDone){E.burstDone=true;const b=Math.min(Math.round(M.burst*(E.scl||1)),P.hp-1);if(b>0){hurt(P,b);L.push(['e','爆発：'+b+'ダメージ'])}}
     B.done=r;L.push(['s',r==='win'?'勝利':r==='lose'?'敗北':'引き分け'])};
+  if(M.a3)a3Attack(B);
   P.view=E.view=null;for(const A of [P,E]){A._s2=snapStats(A);A._tot=tot(A)}
   if(E.hp<=0){
     B.h1={p:P.hp,e:0};
@@ -2236,6 +3144,9 @@ function doThrow(B){
   }
   attack(P,E);drainHeal(P,L);B.h1={p:Math.max(0,P.hp),e:Math.max(0,E.hp)};if(E.hp<=0)return end('win');if(P.hp<=0)return end('lose');
   if(M.seedLimit)harvestSeeds(E,P.view);
+  if(M.a2)a2Mid(B);
+  if(M.a3)a3Mid(B);
+  if(M.a4)a4Counter(B);
   const hpBefore=P.hp;
   if(!E.sleeping){attack(E,P);colTake(P)}
   if(P.hp>0&&E.hp>0){
@@ -2604,7 +3515,7 @@ function applyAug(k,o){G.aug.push(k);if(o===undefined&&BV[k])o=BV[k]();if(o!==un
   const nx=G.augOffer.next;G.augOffer=null;
   if(typeof nx==='number'){const m=G.msg;offerAug(nx,'act');G.msg=m}else if(nx==='act'){const m=G.msg;nextAct();G.msg=m+'。'+G.msg}else G.phase='map'}
 function newRun(){
-  G={phase:'draft',hp:CFG.hp,maxHp:CFG.hp,gold:CFG.startGold+CFG.draftGold,level:1,xp:0,seq:1,units:{},dice:[0,1,2].map(()=>Array(6).fill(null)),bench:Array(CFG.bench).fill(null),shop:[],map:genMap(),pos:null,enemy:null,sel:null,msg:'',wins:0,est:null,draft:{round:1},recent:[],act:1,aug:[],augOpt:{},augOffer:null,relics:[],relOpt:{}};G.bossId=pick(ENCP.boss1);
+  G={phase:'draft',hp:CFG.hp,maxHp:CFG.hp,gold:CFG.startGold+CFG.draftGold,level:1,xp:0,seq:1,units:{},dice:[0,1,2].map(()=>Array(6).fill(null)),bench:Array(CFG.bench).fill(null),shop:[],map:genMap(1),pos:null,enemy:null,sel:null,msg:'',wins:0,est:null,draft:{round:1},recent:[],act:1,aug:[],augOpt:{},augOffer:null,relics:[],relOpt:{}};G.bossId=pick(ENCP.boss1);
   refreshShop();
 }
 function draftNext(){G.rrN=0;G.fb=0;G.draft.round++;G.sel=null;G.msg='';if(G.draft.round>CFG.draftRounds){G.phase='map';G.msg='最初の相手を選んでください'}else{G.gold+=CFG.draftGold;gainDraftLevel();refreshShop();return}gainDraftLevel()}
@@ -2638,7 +3549,7 @@ function buy(i){const id=G.shop[i];if(!id)return;const et=elfTier(),free=freeLef
 /* マップ（12月9日、本家の決まりを10階に縮めた）：1階は全部戦闘、5階は全部宝箱、10階は全部休憩、9階に休憩なし。
    強敵・休憩は4階から。1本の道で強敵・休憩・祭壇は2回続けない。1つのマスから分かれる先は違う種類。道は交差しない。
    割合：イベント22%・休憩12%・強敵12%・祭壇9%・残り戦闘 */
-function genMap(){const R=CFG.floors,TR=4,rows=[];for(let r=0;r<R;r++)rows.push([null,null,null]);
+function genMap(act=G?.act){const R=CFG.floors,TR=4,rows=[];for(let r=0;r<R;r++)rows.push([null,null,null]);
   const edge=(r,a,b)=>rows[r][a]&&rows[r][a].next.includes(b);
   for(let p=0;p<4;p++){let c=p<3?p:rnd(3);if(p<3&&Math.random()<.34)c=rnd(3);for(let r=0;r<R;r++){const n=rows[r][c]=rows[r][c]||{type:'battle',next:[]};if(r<R-1){
     let opts=[-1,0,1].map(d=>c+d).filter(x=>x>=0&&x<3&&!(x!==c&&edge(r,x,c)));let nc=opts.length?pick(opts):c;if(!n.next.includes(nc))n.next.push(nc);c=nc}}}
@@ -2649,7 +3560,13 @@ function genMap(){const R=CFG.floors,TR=4,rows=[];for(let r=0;r<R;r++)rows.push(
       ps.some(p=>p.next.some(x=>x!==c&&rows[r][x]&&rows[r][x].type===t&&x<c));
     let t='battle';for(let k=0;k<12;k++){let x=Math.random(),cand='battle';for(const [ty,w] of W){if(x<w){cand=ty;break}x-=w}if(!bad(cand)){t=cand;break}}
     if(bad(t)){const alt=['battle','event','elite','rest','altar'].find(y=>!bad(y));if(alt)t=alt}n.type=t}
+  if(act===4)previewAct4Elites(rows);
   return{rows,path:[],normalKeys:[]}}
+function previewAct4Elites(rows){
+    // 地形から最初の強敵を選び、以降は交互。主の抽選用乱数を動かさない。
+    let index=rows.flat().filter(Boolean).length;
+    for(const row of rows)for(const n of row)if(n?.type==='elite')n.enemyKey??=ENCP.elite4[index++%ENCP.elite4.length];
+}
 const OPENING_COUNT=3;
 function restoreNormalKeys(g){
   if(Array.isArray(g.map.normalKeys))return;
@@ -2672,25 +3589,40 @@ for(const values of Object.values(ENEMY_BASE))for(let i=0;i<CFG.floors;i++)value
 // 自動ランでの初期校正。序盤の急死を抑え、章の後半に負荷を寄せる。
 const enemyPressure={act:[1.35,1.35,1.55,2.45],weak:[1,1,1,.88],boss:[1,1.12,1.15,1],
   byId:{b_seal:.94,b_mirror:1.24,b2_twins:1.12,s3_angler:.9,b4_dawn:.95,b4_night:1.13}};
-function genEnemy(floor,type,normalNo=G.map.normalKeys.length+1){const act=G.act||1;if(!G.bossId)G.bossId=pick(ENCP['boss'+act]);
+function genEnemy(floor,type,normalNo=G.map.normalKeys.length+1,preview){const act=G.act||1;if(!G.bossId)G.bossId=pick(ENCP['boss'+act]);
   const opening=type!=='boss'&&type!=='elite'&&normalNo<=OPENING_COUNT;
   const pool=type==='boss'?[G.bossId]:ENCP[(type==='elite'?'elite':opening?'weak':'strong')+act];
   const avoid=opening?[...G.map.normalKeys,...(G.recent||[])]:G.recent||[];
   let c=pool.filter(k=>!avoid.includes(k));if(!c.length)c=pool;
-  const key=pick(c);if(type!=='boss')G.recent=[key].concat(G.recent||[]).slice(0,2);const X=ENC[key];
+  const rolled=pick(c),key=pool.includes(preview)?preview:rolled;if(type!=='boss')G.recent=[key].concat(G.recent||[]).slice(0,2);const X=ENC[key];
   /* 敵の数値（12月8日）：手作りの編成と特徴はそのまま、合計だけを式で決める。基準＝その階の基準の味方の攻撃・防御（ENEMY_BASEの説明を参照）。
      g＝弱い組0.8・強い組1.0・強敵1.2・ボス1.4。敵の防御＝A×0.35g、敵のHP＝A×(1−0.35g)×4g、敵の攻撃＝D×0.25＋2g（A・D＝基準の味方の攻撃・防御の合計）。
      攻撃の係数0.25は模擬戦で合わせた値（D×1だと物理・魔法が別々に通るため1戦で25〜100削られた） */
   const strengthFloor=opening?normalNo:floor;
   const ix=(act-1)*CFG.floors+Math.max(0,Math.min(CFG.floors-1,strengthFloor-1)),A0=ENEMY_BASE.pa[ix],D0=ENEMY_BASE.pd[ix],g=type==='boss'?1.4:type==='elite'?1.2:opening?.8:1;
   const rate=enemyPressure.act[act-1]*(enemyPressure[X.pool]?.[act-1]??1)*(enemyPressure.byId[key]??1);
-  const tA=(D0*.25+2*g)*rate,tD=A0*.35*g,hp=Math.round(A0*(1-.35*g)*4*g);
-  const bonus=act===1?(act1BudgetBonus[X.pool]??0):0;
-  const layout=X.faces?gradedFaces(X,Math.round(tA+tD)+bonus):X.dice;
+  const tA=(D0*.25+2*g)*rate,tD=A0*.35*g,hp=X.hpFix?(Array.isArray(X.hpFix)?X.hpFix[Math.max(0,Math.min(X.hpFix.length,normalNo)-1)]:X.hpFix):Math.round(A0*(1-.35*g)*4*g);
+  const bonus=(X.formation?(act===4?A4.bonus:act===3?A3.bonus:act2BudgetBonus):act===1?act1BudgetBonus:null)?.[X.pool]??0;
+  const target=Math.round(tA+tD)+bonus;
+  const army=X.formation?gradeArmy(X,target):null;
+  const layout=army?army.layout:X.faces?gradedFaces(X,target):X.dice;
   const ev=f=>layout.reduce((s,fs)=>s+fs.reduce((t,id)=>t+(id?f(U[id]):0),0)/6,0)||1;
   const sca=X.fixedStats?1:tA/ev(d=>d.pa+d.ma),scd=X.fixedStats?1:tD/ev(d=>d.pd+d.md);
-  const dice=layout.map(fs=>({faces:fs.map(id=>id?{id,star:1,bonus:0,avatar:'',sca,scd}:null),open:Array(6).fill(true)}));
-  return{type,floor,key,sc:sca,hp,dice,name:X.name,concept:X.c,rule:X.rule||'',mods:X.mods||{}}}
+  let dice=layout.map(fs=>({faces:fs.map(id=>id?{id,star:1,bonus:0,avatar:'',sca,scd}:null),open:Array(6).fill(true)}));
+  const nd=X.mods?.a2&&!army?(ENEMY_DICE[act]||1):1;
+  if(nd>1){const k=1/nd;dice=Array.from({length:nd},(_,di)=>({faces:layout[0].map(id=>id?{id:di?plainFace(id):id,star:1,bonus:0,avatar:'',sca:k,scd:k}:null),open:Array(6).fill(true)}))}
+  return{type,floor,key,sc:sca,hp,dice,name:X.name,concept:X.c,rule:X.rule||'',mods:X.mods||{},
+    ...(army?{S:army.S,roles:X.formation.map(d=>d.role)}:{})}}
+// 旧編成用。配役のある敵は分割しない。
+const ENEMY_DICE={3:3};
+function plainFace(id){const d=U[id];if(!d.action&&!d.second)return id;const pid=id+'_plain';
+  if(!U[pid]){U[pid]=Object.assign({},d,{id:pid,mc:0,kind:'none',skill:'特殊な効果なし'});delete U[pid].action;delete U[pid].second;delete U[pid].power}return pid}
+// セーブには面IDだけが残る。genEnemy を通らない「続きから」でも技なし面を解決できるようにする。
+for(const x of Object.values(ENC))if(x.mods?.a2){
+  // 以前の第2章は技なしの複製面を使っていた。旧セーブ用に全等級のIDを残す。
+  if(x.formation){for(const f of x.formation[0].faces)if(f)for(const id of f)plainFace(id)}
+  else if(ENEMY_DICE[x.act]>1)for(const id of x.dice[0])if(id)plainFace(id);
+}
 const mysteryChance=()=>Math.min(100,10*((G.quietRooms||0)+1));
 function enterNode(r,c){const R=CFG.floors;G.msg='';G.est=null;G.sel=null;G.pos={r,c};G.map.path.push(r+':'+c);
   let type=r===R?'boss':G.map.rows[r][c].type;
@@ -2702,12 +3634,19 @@ function enterNode(r,c){const R=CFG.floors;G.msg='';G.est=null;G.sel=null;G.pos=
   if(type==='rest'){G.rest={};G.phase='rest';return}
   if(type==='altar'){altarStart();return}
   if(type==='treasure'){relH('chest');G.treasure=drawRelic();G.treasure2=relOwn().includes('tmap')?drawRelic([G.treasure]):null;G.treasureSrc='chest';G.phase='treasure';return}
-  G.enemy=genEnemy(r+1,type);G.enemy.mystery=mystery;
+  G.enemy=genEnemy(r+1,type,undefined,G.map.rows[r]?.[c]?.enemyKey);G.enemy.mystery=mystery;
   if(type==='battle')G.map.normalKeys.push(G.enemy.key);
   G.showFoe=true;refreshShop();G.freeRR=true;G.rrN=0;G.fb=0;G.phase='prep'}
 function newBattle(){const X=G.enemy,E=mkArmy(X.name,X.dice,X.hp,X.hp),P=mkArmy('自軍',playerDice(),G.hp,G.maxHp),M=E.mods=X.mods||{};E.scl=X.sc||1;
+  if(M.a2){E.S=X.S??ENC[X.key]?.S??0;P.a2=E;
+    // 旧版の準備中セーブは基本戦力を持たない。3分割前の6面から復元する。
+    if(M.a3===1&&X.S==null)E.S=X.dice[0].faces.reduce((v,u)=>v+Math.round(statBudget(U[u.id].cost)),0)/6;
+    if(M.initialMana)E.dice[0].mana[0]=M.initialMana;
+  }
+  if(M.mirror){let t=0,sp=null;P.dice.forEach((d,di)=>{for(const x in NSP){const v=spT(P,di,x);if(v>t){t=v;sp=x}}});if(t){const v=E.S*M.mirror*t;KS.forEach(k=>a3Gain(E,k,v));E.mirrorT=t;E.mirrorSp=sp}}
   if(M.thorns)E.st.thorns=Math.round(M.thorns*E.scl);
-  if(M.shuffle)P.dice.forEach(d=>{const ix=[0,1,2,3,4,5].filter(f=>d.open[f]),v=ix.map(f=>d.faces[f]).sort(()=>Math.random()-.5);ix.forEach((f,i)=>d.faces[f]=v[i])});
+  if(M.shuffle&&M.a3)witchShuffle(P);
+  else if(M.shuffle)P.dice.forEach(d=>{const ix=[0,1,2,3,4,5].filter(f=>d.open[f]),v=ix.map(f=>d.faces[f]).sort(()=>Math.random()-.5);ix.forEach((f,i)=>d.faces[f]=v[i])});
   if(M.steal){let best=null,bv=-1;P.dice.forEach((d,di)=>d.faces.forEach((u,f)=>{if(u&&d.open[f]){const v=uval(u);if(v>bv){bv=v;best=[di,f,u]}}}));if(best){P.dice[best[0]].seal[best[1]]=true;const b=baseStats(best[2]);E.stolen={pa:Math.round(b.pa*.25),ma:Math.round(b.ma*.25),name:U[best[2].id].name}}}
   if(relOwn().length)relH('nb',P,E);
   if(live)live.init(P);sacSetup(P);const sn=[sealRole(P,E),fiveSetup(P,E)].filter(x=>x).join('、');extraDie(P);const B0=initBattle({P,E,t:0,done:null,hist:[]});B0.sealNote=sn;B0.fast=!!G.fastAnim;return B0}
@@ -4113,6 +5052,7 @@ function turn(B){
     last.status=status(a);last.hp=[a.hp,B.E.hp];
     B.L.push(['p',d.name+' '+text]);
     relH('cast',a);
+    if(B.E.mods?.a3)a3Cast(B,t,second);
   };
   return chain;
 }
@@ -4128,10 +5068,14 @@ return {description,details,dice,mode,slots,valid,init,prepare,pool,total,turn,a
 })();
 // LIVE_END
 const $=document.getElementById('app');const SAVE='dice-army-combo-v5';let timer=null;
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stars=n=>n>1?'<span class="star">'+'★'.repeat(n)+'</span>':'';
 function save(){try{const b=G.battle,g=Object.assign({},G,{battle:null,phase:G.phase!=='battle'?G.phase:!b.done?'prep':b.done==='lose'?'over':G.enemy.type==='boss'&&b.done==='win'?(actNow()>=CFG.acts?'clear':'bossReward'):G.enemy.type==='elite'&&b.done==='win'?'eliteReward':'map'});localStorage.setItem(SAVE,JSON.stringify(g))}catch(e){}}
-function load(){try{const s=localStorage.getItem(SAVE);if(s){const g=JSON.parse(s);if(g&&g.units&&g.map){restoreNormalKeys(g);return g}}}catch(e){}return null}
+function load(){try{const s=localStorage.getItem(SAVE);if(s){const g=JSON.parse(s);if(g&&g.units&&g.map){restoreNormalKeys(g);
+    if(g.act===4)previewAct4Elites(g.map.rows);
+    // 第3章改訂後の編成セーブは面IDを共有するため、古い技の説明も更新する。
+    const e=g.enemy;
+    if(e?.key==='b3a_witch'&&e.mods?.a3===2){e.rule=ENC[e.key].rule;e.concept=ENC[e.key].c}
+    return g}}}catch(e){}return null}
 // 仮ドット絵 16x16。'.'=透明。自動で陰影と輪郭を付ける。
 const SPR={
 dragon:{pal:{R:'#e0503f',y:'#f6cf7a',W:'#f08a4a',h:'#f3e6c8',w:'#ffffff',k:'#1a1014',r:'#b93a30',d:'#7a2622',o:'#f0705c'},px:[
@@ -4494,9 +5438,11 @@ function mapHtml(){const R=CFG.floors,W=300,H=(R+1)*50+30,X=c=>50+c*100,Y=r=>H-3
   for(let r=0;r<R;r++)for(let c=0;c<3;c++){const n=G.map.rows[r][c];if(!n)continue;
     if(r<R-1)n.next.forEach(nc=>{ln+='<line x1="'+X(c)+'" y1="'+Y(r)+'" x2="'+X(nc)+'" y2="'+Y(r+1)+'"/>'});else ln+='<line x1="'+X(c)+'" y1="'+Y(r)+'" x2="'+X(1)+'" y2="'+Y(R)+'"/>';
     const can=reachable(r,c),here=G.pos&&G.pos.r===r&&G.pos.c===c,done=G.map.path.includes(r+':'+c);
-    nd+='<g class="nd'+(can?' can':'')+(here?' here':done?' done':'')+'"'+(can?' data-act="node" data-r="'+r+'" data-c="'+c+'" tabindex="0" role="button" aria-label="'+(r+1)+'階 '+g[n.type]+'"':'')+'><circle cx="'+X(c)+'" cy="'+Y(r)+'" r="17"/><text x="'+X(c)+'" y="'+Y(r)+'">'+g[n.type]+'</text></g>'}
+    const label=n.enemyKey?ENC[n.enemyKey].name:g[n.type],mark=A4.eliteMark[n.enemyKey]||g[n.type];
+    nd+='<g class="nd'+(can?' can':'')+(here?' here':done?' done':'')+'"'+(can?' data-act="node" data-r="'+r+'" data-c="'+c+'" tabindex="0" role="button" aria-label="'+(r+1)+'階 '+label+'"':'')+'><circle cx="'+X(c)+'" cy="'+Y(r)+'" r="17"/><text x="'+X(c)+'" y="'+Y(r)+'">'+mark+'</text></g>'}
   const cb=reachable(R,1);nd+='<g class="nd'+(cb?' can':'')+'"'+(cb?' data-act="node" data-r="'+R+'" data-c="1" tabindex="0" role="button" aria-label="主"':'')+'><circle cx="'+X(1)+'" cy="'+Y(R)+'" r="22"/><text x="'+X(1)+'" y="'+Y(R)+'">主</text></g>';
-  return '<svg class="map" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="マップ">'+ln+nd+'</svg>'}
+  const legend=[...new Set(G.map.rows.flat().map(n=>n?.enemyKey).filter(Boolean))].map(k=>A4.eliteMark[k]+'＝強敵・'+ENC[k].name+'　'+ENC[k].c);
+  return (legend.length?'<div class="small">'+legend.map(esc).join('<br>')+'</div>':'')+'<svg class="map" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="マップ">'+ln+nd+'</svg>'}
 function armyBoard(mine,ro){return boardHtml(mine?playerDice():G.enemy.dice,mine,mine&&!ro)}
 function detailHtml(){const u=G.units[G.sel];if(!u)return '';const d=U[u.id],b=baseStats(u),l=locate(u.uid);
   let h='<div class="detail"><div class="row"><h2><span class="sp s-'+d.sp+'">'+spLab(d)+'</span>'+d.name+(u.up?'＋（強化済み）':'')+' '+stars(u.star)+'</h2>'+d.jobs.map(j=>'<span class="tag">'+NROLE[j]+'</span>').join('')+(d.third?'<span class="tag">'+THN[d.third]+'</span>':'')+'<span class="cost">コスト'+d.cost+'</span></div>'+
@@ -4515,7 +5461,7 @@ function shopBar(){const o=CFG.odds[G.level],need=CFG.xpNeed[G.level],sel=G.unit
 function prepHtml(){const dr=G.phase==='draft',e=G.enemy;let top='',foeBoard='';
   if(dr)top='<div class="panel"><h2>最初の準備　'+G.draft.round+' / '+CFG.draftRounds+'</h2><p class="small dim" style="margin:0">ショップから好きなだけ買って、ボードに置いてください。ラウンドごとに'+CFG.draftGold+'ゴールドが入り、ショップが入れ替わります。ラウンドを終えると1レベル上がり、1面開きます。終わるとマップで相手を選びます。</p></div>';
   else{const tn={battle:ENC[e.key]?.pool==='weak'?'序盤戦 '+G.map.normalKeys.length+' / '+OPENING_COUNT:'通常戦',elite:'強敵',boss:'主'}[e.type];
-    top='<div class="panel"><h3>'+(e.mystery?'？ から遭遇 ・ ':'')+tn+'　基本収入 '+actIncome()+'G</h3><div class="score"><div class="rowx"><span>自軍</span><div class="hpbar"><i style="width:'+100*G.hp/G.maxHp+'%"></i></div><b>'+G.hp+'</b></div><div class="rowx"><span>'+e.name+'</span><div class="hpbar foe"><i style="width:100%"></i></div><b>'+e.hp+'</b></div></div><div class="small"><b>'+esc(e.name)+'</b>：'+esc(e.concept||'')+'</div>'+(e.rule?'<div class="small" style="color:var(--gold)">特殊ルール：'+esc(e.rule)+'</div>':'')+'<span class="small dim">相手のダイスは'+e.dice.length+'個。「相手の編成」で全部の面を確認できます</span><button class="btn sm'+(G.showFoe?' on':'')+'" data-act="foe" aria-expanded="'+(G.showFoe?'true':'false')+'">'+(G.showFoe?'相手の編成を閉じる':'相手の編成を見る')+'</button></div>';
+    top='<div class="panel"><h3>'+(e.mystery?'？ から遭遇 ・ ':'')+tn+'　基本収入 '+actIncome()+'G</h3><div class="score"><div class="rowx"><span>自軍</span><div class="hpbar"><i style="width:'+100*G.hp/G.maxHp+'%"></i></div><b>'+G.hp+'</b></div><div class="rowx"><span>'+e.name+'</span><div class="hpbar foe"><i style="width:100%"></i></div><b>'+e.hp+'</b></div></div><div class="small"><b>'+esc(e.name)+'</b>：'+esc(e.concept||'')+'</div>'+(e.rule?'<div class="small" style="color:var(--gold)">特殊ルール：'+esc(e.rule)+'</div>':'')+'<span class="small dim">相手のダイスは'+e.dice.length+'個'+(e.roles?'（'+e.roles.map((r,i)=>(i+1)+'：'+esc(r)).join(' ／ ')+'）':'')+'。「相手の編成」で全部の面を確認できます</span><button class="btn sm'+(G.showFoe?' on':'')+'" data-act="foe" aria-expanded="'+(G.showFoe?'true':'false')+'">'+(G.showFoe?'相手の編成を閉じる':'相手の編成を見る')+'</button></div>';
     if(G.showFoe)foeBoard='<div class="panel"><div class="row"><h2>相手の編成</h2><button class="btn sm" data-act="foe">閉じる</button></div>'+armyBoard(false)+'</div>'}
   const info='<div class="panel info">'+(detailHtml()||'<span class="dim small">ユニットを押すと、ここに詳細が出ます。ドラッグで面やベンチへ動かし、ショップの上で離すと売却です。<br>キー操作：<kbd>D</kbd> リロール　<kbd>F</kbd> 経験値　<kbd>E</kbd> 選択中を売却</span>')+
     '<div class="msg" role="status">'+esc(G.msg||'')+'</div>'+(G.est&&!dr?'<div class="small">300回の模擬戦：勝ち '+G.est.win+'%、負け '+G.est.lose+'%、勝ったときの平均被ダメージ '+G.est.loss+'、平均 '+G.est.throws+' 投</div>':'')+'</div>';
@@ -4648,8 +5594,8 @@ function bfCube(A,di,e,j,anim){const R=[[0,0],[0,180],[0,-90],[0,90],[-90,0],[90
   for(let f=0;f<6;f++)h+=bfFace(A,di,f,e,anim);
   return h+'</div></div>'}
 function bfDie(A,k,di,pos,j,anim){const d=A.dice[di],e=A.ents.length?bfTop(A,di):null;
-  const lab=d.summon?'<span class="bf-tag sm">召喚ダイス</span>':e&&!e.u?'<span class="bf-tag">'+(e.blank?'封じられた':'空振り')+'</span>':'';
-  return '<div class="bf-die'+(anim?' rollin':'')+'" id="bf-'+k+'-'+di+'" tabindex="0" style="left:'+pos.x+'%;top:'+pos.y+'px;z-index:'+(10+Math.round(pos.y))+';--i:'+di+';--sx:'+((k==='p'?-1:1)*(260+j.sx*40)).toFixed(0)+'px;--sy:'+(j.sy*90).toFixed(0)+'px">'+
+  const lab=k==='p'&&G.battle.E.flip?.di===di?'<span class="bf-tag flip">攻防反転</span>':d.summon?'<span class="bf-tag sm">召喚ダイス</span>':e&&!e.u?'<span class="bf-tag">'+(e.blank?'封じられた':'空振り')+'</span>':'';
+  return '<div class="bf-die'+(anim?' rollin':'')+'" id="bf-'+k+'-'+di+'" tabindex="0" style="left:'+pos.x+'%;top:'+pos.y+'px;--die-y:'+pos.y+'px;--die-x:'+((k==='p'?0:50)+pos.x/2)+'cqw;z-index:'+(10+Math.round(pos.y))+';--i:'+di+';--sx:'+((k==='p'?-1:1)*(260+j.sx*40)).toFixed(0)+'px;--sy:'+(j.sy*90).toFixed(0)+'px">'+
     '<div class="bf-cast" id="bfc-'+k+'-'+di+'"></div><div class="bf-cube">'+bfCube(A,di,e,j,anim)+'</div>'+lab+dieTip(d,e,di)+'</div>'}
 // 自陣に集まるクリーチャー（表に出た者＋一緒に戦う者）
 function bfCrew(A,k,anim){const L=A.ents.filter(e=>e.u&&!e.extra).concat(A.subs.filter(s=>s.u&&(s.asTop||s.summon||s.helper||s.mach||s.twin2)));
@@ -4741,9 +5687,38 @@ function bossIntent(E,turn,anim){
   const skill=enabled?lead.skill+'　'+mana+'/'+lead.mc+(anim?'':'（'+when+'）'):'スキル面は封印中';
   return '<div class="boss-tell'+(danger?' danger':'')+'"><b>'+esc(label+'　'+note)+'</b><span id="enemy-intent">'+esc(skill)+'</span></div>';
 }
+function a4Intent(E,anim){
+  const m=E.mods,t=G.battle.t+(anim?0:1),h=[],d=E.dice[0],lead=U[d.faces[0].id];
+  const miss=m.hook&&t>=m.hookFrom&&t%2===1;
+  if(m.hook)h.push(miss?'表1体が空振り':Math.max(m.hookFrom,t+1)+'投目に空振り');
+  if(m.fly){
+    const left=(E.fly??m.fly)+(anim&&E.c.halved?1:0);
+    h.push(left?'飛行 残り'+left+'回（通常半減）':'飛行解除');
+  }
+  if(m.ramp)h.push('攻撃＋'+Math.round(m.ramp*t*100)+'%');
+  if(m.weaken)h.push('弱体 −25%');
+  if(m.freeze)h.push('最大の1体を半減');
+  if(m.eye){
+    const prev=anim?E.previousFaces:E.lastP;
+    const list=Array.from(prev||[],key=>{
+      const [di,f]=key.split(':').map(Number),u=G.battle.P.dice[di].faces[f];
+      return (di+1)+'番 '+(u?U[u.id].name:'面'+(f+1));
+    });
+    h.push(list.length?'同じ面で無効　'+list.join('・'):'連続面なし');
+  }
+  let tell='';
+  if(lead.action){
+    const mana=anim?E._m0[0][0]:d.mana[0],locked=!unitAt(E,0,0);
+    tell=locked?'技は封印中':lead.name+' '+mana+'/'+lead.mc+'　'+lead.skill+' ／ '+lead.second.text;
+    if(!anim&&E.casts?.some(c=>c.stage==='第一'))tell=(E.casts.some(c=>c.stage==='第二')?'第二発動':'第二不成立')+'　'+tell;
+  }
+  return '<div class="boss-tell'+(miss?' danger':'')+'"><b>'+esc(t+'投目　'+h.join(' ／ '))+'</b><span id="enemy-intent">'+esc(tell)+'</span></div>';
+}
 function enemyIntent(E,anim){
+  if(E.mods.a4)return a4Intent(E,anim);
   const hints=[];
   const turn=G.battle.t+(anim?0:1);
+  if(E.mods.a2)return a2Intent(E,anim);
   if(E.mods.shieldTurns||E.mods.chargeEvery||E.mods.seedLimit)return bossIntent(E,turn,anim);
   if(E.mods?.surviveOnly&&E.mods.thornP)hints.push('倒し切れない攻撃を'+Math.round(E.mods.thornP*100)+'%反射');
   for(const [i,d] of E.dice.entries())d.faces.forEach((u,f)=>{
